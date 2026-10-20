@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPainter>
@@ -21,6 +22,7 @@
 #include <QWidget>
 
 #include <algorithm>
+#include <vector>
 
 using namespace Qt::Literals;
 
@@ -28,15 +30,27 @@ namespace chatterino::chatbackground {
 
 namespace {
 
-/// The picture as it was last drawn - fitting it anew for every chat and
-/// every repaint would cost more than the chat itself. The chat only ever
-/// paints in the GUI thread, so one of these is enough.
-struct Kept {
+/// A picture as it was fitted to one size. Fitting it anew for every chat
+/// and every repaint would cost more than the chat itself.
+struct Fitted {
     QString from;
     int fit = -1;
     QSize over;
+    qreal ratio = 1;
     QPixmap picture;
 };
+
+/// The pictures as read from disk, and as fitted lately. Chats of different
+/// sizes, the tab strip and the room between them each ask for their own
+/// size, and with only one kept they took it from each other on every
+/// repaint - so a few are kept, the one asked for last in front. The chat
+/// only ever paints in the GUI thread, so no lock is needed.
+struct Kept {
+    QHash<QString, QPixmap> read;
+    std::vector<Fitted> fitted;
+};
+
+constexpr size_t KEEP_FITTED = 8;
 
 /// Only ever asked for while something paints - a QPixmap may not exist
 /// before Qt itself does, so this one comes into being on first use
@@ -76,27 +90,73 @@ QJsonObject ownPictures()
     return QJsonDocument::fromJson(value.toUtf8()).object();
 }
 
-QPixmap fitted(const QString &file, Fit fit, QSize over)
+QPixmap source(const QString &file)
 {
-    QPixmap source(file);
-    if (source.isNull() || over.isEmpty())
+    auto &read = kept().read;
+    auto it = read.find(file);
+    if (it == read.end())
+    {
+        it = read.insert(file, QPixmap(file));
+    }
+    return *it;
+}
+
+QPixmap fitted(const QString &file, Fit fit, QSize over, qreal ratio)
+{
+    const auto picture = source(file);
+    if (picture.isNull() || over.isEmpty())
     {
         return {};
     }
 
+    // Fitted to the screen's own pixels, so it stays sharp on a Retina
+    // display instead of being blown up from half the size
+    const QSize pixels = over * ratio;
+    QPixmap result;
     switch (fit)
     {
         case Fit::Fill:
-            return source.scaled(over, Qt::KeepAspectRatioByExpanding,
-                                 Qt::SmoothTransformation);
+            result = picture.scaled(pixels, Qt::KeepAspectRatioByExpanding,
+                                    Qt::SmoothTransformation);
+            break;
         case Fit::Whole:
-            return source.scaled(over, Qt::KeepAspectRatio,
-                                 Qt::SmoothTransformation);
+            result = picture.scaled(pixels, Qt::KeepAspectRatio,
+                                    Qt::SmoothTransformation);
+            break;
         case Fit::Tile:
         case Fit::Middle:
-            break;
+            return picture;
     }
-    return source;
+    result.setDevicePixelRatio(ratio);
+    return result;
+}
+
+/// The picture fitted as asked, from what is kept where it was fitted so
+/// before
+const QPixmap &fittedFor(const QString &file, int wanted, QSize over,
+                         qreal ratio)
+{
+    auto &all = kept().fitted;
+    auto it = std::find_if(all.begin(), all.end(), [&](const Fitted &one) {
+        return one.from == file && one.fit == wanted && one.over == over &&
+               qFuzzyCompare(one.ratio, ratio);
+    });
+
+    if (it == all.end())
+    {
+        if (all.size() >= KEEP_FITTED)
+        {
+            all.pop_back();
+        }
+        all.insert(all.begin(),
+                   {file, wanted, over, ratio,
+                    fitted(file, static_cast<Fit>(wanted), over, ratio)});
+    }
+    else if (it != all.begin())
+    {
+        std::rotate(all.begin(), it, it + 1);
+    }
+    return all.front().picture;
 }
 
 }  // namespace
@@ -211,16 +271,9 @@ void paint(QPainter &painter, const QRect &area, const Place &place,
         std::clamp(getSettings()->chatBackgroundFit.getValue(), 0, 3);
     const auto fit = static_cast<Fit>(wanted);
 
-    auto &held = kept();
-    if (held.from != file || held.fit != wanted || held.over != place.whole)
-    {
-        held.from = file;
-        held.fit = wanted;
-        held.over = place.whole;
-        held.picture = fitted(file, fit, place.whole);
-    }
-
-    if (held.picture.isNull())
+    const auto &picture = fittedFor(file, wanted, place.whole,
+                                    painter.device()->devicePixelRatioF());
+    if (picture.isNull())
     {
         return;
     }
@@ -233,15 +286,15 @@ void paint(QPainter &painter, const QRect &area, const Place &place,
 
     if (fit == Fit::Tile)
     {
-        painter.drawTiledPixmap(over, held.picture);
+        painter.drawTiledPixmap(over, picture);
     }
     else
     {
         // Filled, the picture is bigger than the room - it is the middle of
         // it that shows
-        QRect where(QPoint(), held.picture.size());
-        where.moveCenter(over.center());
-        painter.drawPixmap(where, held.picture);
+        QRectF where(QPointF(), picture.deviceIndependentSize());
+        where.moveCenter(QRectF(over).center());
+        painter.drawPixmap(where, picture, QRectF(picture.rect()));
     }
 
     // ChattiFlexii: the chat's own colour laid over it, as far as asked for.

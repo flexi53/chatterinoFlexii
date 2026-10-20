@@ -465,6 +465,11 @@ ChannelView::ChannelView(InternalCtor /*tag*/, QWidget *parent, Split *split,
     const auto backgroundChanged = [this] {
         chatbackground::forget();
         this->themeChangedEvent();
+        // The tab strip and the room between the chats carry it as well
+        if (auto *window = this->window())
+        {
+            window->update();
+        }
     };
     getSettings()->chatBackground.connect(backgroundChanged,
                                           this->signalHolder_, false);
@@ -479,6 +484,10 @@ ChannelView::ChannelView(InternalCtor /*tag*/, QWidget *parent, Split *split,
     getSettings()->chatBackgroundOffChannels.connect(
         backgroundChanged, this->signalHolder_, false);
     getSettings()->chatBackgroundPerChannel.connect(backgroundChanged,
+                                                    this->signalHolder_, false);
+    getSettings()->chatBackgroundInGaps.connect(backgroundChanged,
+                                                this->signalHolder_, false);
+    getSettings()->chatBackgroundBehindTabs.connect(backgroundChanged,
                                                     this->signalHolder_, false);
     // Role stripes take the colours of the badge highlights
     this->signalHolder_.managedConnect(
@@ -1229,6 +1238,11 @@ void ChannelView::setChannel(const ChannelPtr &underlyingChannel)
     }
     this->queueUpdate();
 
+    // ChattiFlexii: whether a picture lies under this chat depends on the
+    // channel - asked before the channel was known, the rows stayed solid
+    // and covered it, or let through where no picture was
+    this->themeChangedEvent();
+
     // Notifications
     auto *twitchChannel =
         dynamic_cast<TwitchChannel *>(underlyingChannel.get());
@@ -1545,6 +1559,19 @@ void ChannelView::resizeEvent(QResizeEvent * /*event*/)
     this->queueLayout();
 
     this->update();
+}
+
+void ChannelView::moveEvent(QMoveEvent *event)
+{
+    BaseWidget::moveEvent(event);
+
+    // ChattiFlexii: with one picture over the whole window, the piece this
+    // chat shows depends on where it stands. Qt only shifts what was drawn
+    // when a chat moves, so the old piece would travel along with it.
+    if (getSettings()->chatBackgroundSpan && chatbackground::isSet())
+    {
+        this->update();
+    }
 }
 
 void ChannelView::setSelection(const Selection &newSelection)

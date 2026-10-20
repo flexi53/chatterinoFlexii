@@ -980,8 +980,11 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
         general->setText("Wieder das allgemeine Bild");
         QObject::connect(moreMenu, &QMenu::aboutToShow, this, [general, place] {
             const auto key = place();
-            general->setVisible(!key.isEmpty() &&
-                                !chatbackground::fileFor(key).isEmpty());
+            // Only where this chat has a picture of its own to give up
+            const auto file = chatbackground::fileFor(key);
+            general->setVisible(
+                !key.isEmpty() && !file.isEmpty() &&
+                file != getSettings()->chatBackground.getValue());
         });
         QObject::connect(general, &QAction::triggered, this, [this, place] {
             chatbackground::setFileFor(place(), QString());
