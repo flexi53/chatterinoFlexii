@@ -32,6 +32,7 @@ namespace chatterino {
 class Split;
 class EmotePopup;
 class TwitchActionsPopup;
+class GifPopup;
 class InputCompletionPopup;
 class InputHighlighter;
 class MessageView;
@@ -167,8 +168,10 @@ protected:
     void insertCompletionText(const QString &input_) const;
     void openEmotePopup();
     /// The window behind the points beside the input, for this split's
-    /// channel - turned to its GIFs with @a gifs
-    void openTwitchActions(bool gifs);
+    /// channel
+    void openTwitchActions();
+    /// Twitch's GIF picker for this split's channel
+    void openGifs();
     /// Shows the moderation assistant button only where the user moderates
     /// ChattiFlexii: which buttons the input bar shows - see the Buttons
     /// page in the settings
@@ -198,6 +201,7 @@ protected:
     ChannelView *const channelView_;
     QPointer<EmotePopup> emotePopup_;
     QPointer<TwitchActionsPopup> twitchActionsPopup_;
+    QPointer<GifPopup> gifPopup_;
     /// Follows the moderator status of the current channel
     std::optional<pajlada::Signals::ScopedConnection> modStateConnection_;
     QPointer<InputCompletionPopup> inputCompletionPopup_;
@@ -232,6 +236,7 @@ protected:
         /// ChattiFlexii: Autonachrichten on or off in this channel
         AutoMessageButton *autoMessageButton;
         TwitchActionsButton *twitchActionsButton;
+        SvgButton *gifButton;
         BadgeButton *badgeButton;
         /// ChattiFlexii: clips the stream from the chat window
         SvgButton *clipButton;

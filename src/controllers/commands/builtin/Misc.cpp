@@ -21,7 +21,7 @@
 #include "util/IncognitoBrowser.hpp"
 #include "util/StreamLink.hpp"
 #include "util/Twitch.hpp"
-#include "widgets/dialogs/TwitchActionsPopup.hpp"
+#include "widgets/dialogs/GifPopup.hpp"
 #include "widgets/dialogs/UserInfoPopup.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/Notebook.hpp"
@@ -127,7 +127,7 @@ QString gif(const CommandContext &ctx)
             "GIFs gibt es nur in Twitch-Kanälen.");
         return "";
     }
-    TwitchActionsPopup::gifsRequested().invoke(
+    GifPopup::requested().invoke(
         ctx.twitchChannel->getName().toLower());
     return "";
 }

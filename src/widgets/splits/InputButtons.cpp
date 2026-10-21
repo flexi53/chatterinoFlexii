@@ -12,8 +12,9 @@ namespace chatterino::inputbuttons {
 
 QStringList defaults()
 {
-    return {MOD_ASSIST, ALERT_MUTE, AUTO_MESSAGES, TWITCH_ACTIONS, CLEAR,
-            FOCUS,      FOLLOW,     BADGE,         CLIP,           EMOTE};
+    return {MOD_ASSIST, ALERT_MUTE, AUTO_MESSAGES, TWITCH_ACTIONS,
+            CLEAR,      FOCUS,      FOLLOW,        BADGE,
+            CLIP,       GIF,        EMOTE};
 }
 
 QStringList order()
@@ -66,6 +67,10 @@ QString nameOf(const QString &key)
     if (key == CLIP)
     {
         return QStringLiteral("Clip erstellen");
+    }
+    if (key == GIF)
+    {
+        return QStringLiteral("GIFs");
     }
     if (key == EMOTE)
     {

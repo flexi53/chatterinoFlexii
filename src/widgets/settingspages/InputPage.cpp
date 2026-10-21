@@ -82,6 +82,10 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
         {
             return &s.showClipButton;
         }
+        if (key == inputbuttons::GIF)
+        {
+            return &s.showGifButton;
+        }
         if (key == inputbuttons::EMOTE)
         {
             return &s.showEmoteButton;
@@ -144,6 +148,13 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
                    "dasselbe wie Alt+X. Geht nur, solange der Kanal live "
                    "ist.";
         }
+        if (key == inputbuttons::GIF)
+        {
+            return "Öffnet Twitchs GIF-Auswahl: GIFs von GIPHY suchen und in "
+                   "den Chat schicken, wie auf twitch.tv. Geht nur mit Tier-2- "
+                   "oder Tier-3-Abo und braucht die Anmeldung unter "
+                   "Einstellungen → Twitch-Extras.";
+        }
         if (key == inputbuttons::EMOTE)
         {
             return "Öffnet die Liste der Emotes dieses Kanals.";
@@ -154,7 +165,7 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
     auto *list = new QListWidget;
     list->setSelectionMode(QAbstractItemView::SingleSelection);
     // Room for all of them, so nothing has to be scrolled to
-    list->setFixedHeight(list->fontMetrics().lineSpacing() * 10 + 16);
+    list->setFixedHeight(list->fontMetrics().lineSpacing() * 11 + 16);
 
     auto *up = new QPushButton("Hoch");
     auto *down = new QPushButton("Runter");
@@ -331,6 +342,7 @@ void InputPage::initLayout(GeneralPageView &layout)
             s.showTwitchActionsButton.setValue(
                 s.showTwitchActionsButton.getDefaultValue());
             s.showBadgeButton.setValue(s.showBadgeButton.getDefaultValue());
+            s.showGifButton.setValue(s.showGifButton.getDefaultValue());
             s.showClipButton.setValue(s.showClipButton.getDefaultValue());
             s.showFollowBrowserButton.setValue(
                 s.showFollowBrowserButton.getDefaultValue());

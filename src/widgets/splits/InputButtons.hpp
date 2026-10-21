@@ -21,6 +21,7 @@ inline const QString FOCUS = QStringLiteral("focus");
 inline const QString FOLLOW = QStringLiteral("follow");
 inline const QString BADGE = QStringLiteral("badge");
 inline const QString CLIP = QStringLiteral("clip");
+inline const QString GIF = QStringLiteral("gif");
 inline const QString EMOTE = QStringLiteral("emote");
 
 /// All of them, in the order they stood in before anyone moved them

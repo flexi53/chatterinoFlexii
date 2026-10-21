@@ -151,8 +151,7 @@ void TwitchExtrasPage::initWindow(GeneralPageView &layout)
     layout.addTitle("Umfragen, Vorhersagen und Kanalpunkte");
     layout.addDescription(
         "Neben dem Eingabefeld steht dein Kontostand an Kanalpunkten im "
-        "Kanal. Ein Klick darauf öffnet die Belohnungen zum Einlösen und "
-        "GIFs zum Schicken - und "
+        "Kanal. Ein Klick darauf öffnet die Belohnungen zum Einlösen - und "
         "als Mod das Starten von Umfragen und Vorhersagen. Ob die Anzeige da "
         "ist und wo sie steht, stellst du unter Eingabefeld → Knöpfe ein.");
 }
@@ -166,9 +165,10 @@ void TwitchExtrasPage::initGifs(GeneralPageView &layout)
         "Twitch lässt Tier-2- und Tier-3-Subs GIFs von GIPHY in den Chat "
         "schicken. ChattiFlexii zeigt sie als GIF statt nur ihren Titel in "
         "Klammern - dafür braucht es keine Anmeldung. Selbst schicken geht "
-        "mit der Anmeldung oben: über die Kanalpunkte neben dem Eingabefeld "
-        "→ GIFs, oder mit /gif. Zwischen zwei GIFs liegen bei Twitch 30 "
-        "Sekunden.");
+        "mit der Anmeldung oben: über den GIF-Knopf neben dem Eingabefeld "
+        "oder mit /gif. Zwischen zwei GIFs liegen bei Twitch 30 Sekunden. "
+        "Ob der Knopf da ist und wo er steht, stellst du unter Eingabefeld "
+        "→ Knöpfe ein.");
 
     SettingWidget::checkbox("GIFs im Chat zeigen", s.showChatGifs)
         ->setTooltip("Ohne Haken steht nur der Titel des GIFs da.")

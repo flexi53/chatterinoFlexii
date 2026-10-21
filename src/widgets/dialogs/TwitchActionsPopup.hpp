@@ -4,11 +4,9 @@
 
 #pragma once
 
-#include "providers/twitch/api/Giphy.hpp"
 #include "providers/twitch/api/ModGql.hpp"
 #include "widgets/BasePopup.hpp"
 
-#include <pajlada/signals/signal.hpp>
 #include <pajlada/signals/signalholder.hpp>
 #include <QPoint>
 #include <QSize>
@@ -25,7 +23,6 @@ class QLineEdit;
 class QPushButton;
 class QSpinBox;
 class QStackedWidget;
-class QTimer;
 class QVBoxLayout;
 class QWidget;
 
@@ -56,13 +53,6 @@ public:
     /// Puts the window just above @a anchor, its right edge with the
     /// anchor's, the way the emote window comes up by its button
     void placeAbove(const QWidget *anchor);
-
-    /// Turns to the GIFs, as /gif asks for
-    void showGifs();
-
-    /// /gif in a channel, by its login - the split it was typed in opens
-    /// the window on its GIFs
-    static pajlada::Signals::Signal<QString> &gifsRequested();
 
 protected:
     void themeChangedEvent() override;
@@ -99,15 +89,6 @@ private:
 
     void createPoll();
     void createPrediction();
-
-    QWidget *buildGifPage();
-    /// Asks Twitch whether and how GIFs go in this channel, once
-    void loadGifPicker();
-    /// The first page of what is asked for now, or the next one
-    void loadGifs(bool more);
-    void sendGif(const giphy::Gif &gif);
-    /// How long until the next GIF may go out, in the line at the bottom
-    void showGifWait();
 
     /// Says how something went in the line at the bottom
     void say(const QString &text, bool error = false);
@@ -158,26 +139,6 @@ private:
     /// The size and place it came up with
     QSize shownSize_;
     QPoint shownPos_;
-
-    QPushButton *pollButton_{};
-    QPushButton *predictionButton_{};
-
-    QLineEdit *gifSearch_{};
-    QPushButton *gifTrending_{};
-    QPushButton *gifFavorites_{};
-    QGridLayout *gifGrid_{};
-    QLabel *gifEmpty_{};
-    QPushButton *gifMore_{};
-    QTimer *gifDelay_{};
-    QTimer *gifWaitTimer_{};
-    QString gifKey_;
-    QString gifRating_;
-    bool gifPickerLoading_ = false;
-    int gifCount_ = 0;
-    int gifOffset_ = 0;
-    /// Counts up with every new request, so a late answer to an old one is
-    /// thrown away
-    int gifRequest_ = 0;
 
     pajlada::Signals::SignalHolder connections_;
 };

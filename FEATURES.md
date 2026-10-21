@@ -551,10 +551,12 @@ account, kept in the keychain only.
 - **GIFs** that Tier 2 and 3 subs send through Twitch's GIF picker show
   as the moving GIF below the name instead of their title in brackets -
   this needs no login, and the height is set on the Twitch-Extras page.
-  Sending one yourself goes through **GIFs** in the points window or
-  `/gif`: GIPHY's popular ones, a search and favourites (right click),
-  still until the pointer rests on one; a click sends it, and the window
-  counts down Twitch's 30 seconds until the next
+  Sending one yourself goes through the **GIF button** beside the input
+  or `/gif`: a window of its own, laid out like the points window and
+  sized and placed the same way, with GIPHY's popular ones, a search and
+  favourites (right click), still until the pointer rests on one; a click
+  sends it, and the window counts down Twitch's 30 seconds until the next.
+  The button is set under Input -> Buttons like the others
 - Twitch does not offer this way to other apps; if it changes something,
   it may stop working without warning
 

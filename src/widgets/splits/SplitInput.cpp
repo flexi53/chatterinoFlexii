@@ -36,6 +36,7 @@
 #include "widgets/buttons/SvgButton.hpp"
 #include "widgets/dialogs/EmotePopup.hpp"
 #include "widgets/dialogs/ModerationAssistantPopup.hpp"
+#include "widgets/dialogs/GifPopup.hpp"
 #include "widgets/dialogs/TwitchActionsPopup.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/CmdDeleteKeyFilter.hpp"
@@ -253,6 +254,7 @@ void SplitInput::initLayout()
                           &getSettings()->showAutoMessagesButton,
                           &getSettings()->showTwitchActionsButton,
                           &getSettings()->showBadgeButton,
+                          &getSettings()->showGifButton,
                           &getSettings()->showClipButton,
                           &getSettings()->showFollowBrowserButton})
     {
@@ -310,6 +312,16 @@ void SplitInput::initLayout()
         // Which badge you wear here, as on twitch.tv
         this->ui_.badgeButton = new BadgeButton;
         this->ui_.badgeButton->hide();
+
+        // Twitch's GIF picker
+        this->ui_.gifButton = new SvgButton(
+            {
+                .dark = ":/buttons/gif.svg",
+                .light = ":/buttons/gifDark.svg",
+            },
+            nullptr, QSize{6, 3});
+        this->ui_.gifButton->setToolTip("GIFs von GIPHY schicken");
+        this->ui_.gifButton->hide();
 
         // Clips the last half minute of the stream, as Alt+X does
         this->ui_.clipButton = new SvgButton(
@@ -386,16 +398,20 @@ void SplitInput::initLayout()
     // split - a second click brings it back to the front
     QObject::connect(this->ui_.twitchActionsButton, &Button::leftClicked,
                      [this] {
-                         this->openTwitchActions(false);
+                         this->openTwitchActions();
                      });
+    // Twitch's GIF picker, a window of its own
+    QObject::connect(this->ui_.gifButton, &Button::leftClicked, [this] {
+        this->openGifs();
+    });
     // /gif, typed here - every split hears it, the one typed in answers
     this->managedConnections_.managedConnect(
-        TwitchActionsPopup::gifsRequested(), [this](const QString &login) {
+        GifPopup::requested(), [this](const QString &login) {
             const auto channel = this->split_->getChannel();
             if (channel != nullptr && channel->getName().toLower() == login &&
                 this->ui_.textEdit->hasFocus())
             {
-                this->openTwitchActions(true);
+                this->openGifs();
             }
         });
 
@@ -548,6 +564,8 @@ void SplitInput::updateEmoteButton()
     this->ui_.badgeButton->setFixedWidth(width);
     this->ui_.clipButton->setFixedHeight(height);
     this->ui_.clipButton->setFixedWidth(width);
+    this->ui_.gifButton->setFixedHeight(height);
+    this->ui_.gifButton->setFixedWidth(width);
 
     this->ui_.focusButton->setFixedHeight(height);
     this->ui_.focusButton->setFixedWidth(width);
@@ -625,6 +643,10 @@ void SplitInput::arrangeButtons()
         {
             button = this->ui_.clipButton;
         }
+        else if (key == inputbuttons::GIF)
+        {
+            button = this->ui_.gifButton;
+        }
         else if (key == inputbuttons::EMOTE)
         {
             button = this->ui_.emoteButton;
@@ -695,9 +717,12 @@ void SplitInput::updateModAssistButton()
     // Clips are Twitch's, so the button only stands in a Twitch channel
     this->ui_.clipButton->setVisible(twitch != nullptr &&
                                      getSettings()->showClipButton);
+    // GIFs too, and only where one can write
+    this->ui_.gifButton->setVisible(twitch != nullptr && canWrite &&
+                                    getSettings()->showGifButton);
 }
 
-void SplitInput::openTwitchActions(bool gifs)
+void SplitInput::openTwitchActions()
 {
     auto twitch =
         std::dynamic_pointer_cast<TwitchChannel>(this->split_->getChannel());
@@ -727,10 +752,34 @@ void SplitInput::openTwitchActions(bool gifs)
         popup->placeAbove(this->ui_.twitchActionsButton);
         popup->show();
     }
-    if (gifs)
+}
+
+void SplitInput::openGifs()
+{
+    auto twitch =
+        std::dynamic_pointer_cast<TwitchChannel>(this->split_->getChannel());
+    if (twitch == nullptr)
     {
-        this->twitchActionsPopup_->showGifs();
+        return;
     }
+    // The split may show another channel by now
+    if (this->gifPopup_ &&
+        this->gifPopup_->channelLogin() != twitch->getName().toLower())
+    {
+        this->gifPopup_->close();
+    }
+    if (this->gifPopup_ && this->gifPopup_->isVisible())
+    {
+        this->gifPopup_->show();
+        this->gifPopup_->raise();
+        this->gifPopup_->activateWindow();
+        return;
+    }
+    auto *popup = new GifPopup(twitch, this);
+    this->gifPopup_ = popup;
+    // Right above its button, as the emote window comes up by its own
+    popup->placeAbove(this->ui_.gifButton);
+    popup->show();
 }
 
 void SplitInput::openEmotePopup()

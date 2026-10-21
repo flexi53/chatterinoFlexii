@@ -320,6 +320,14 @@ public:
     IntSetting chatGifHeight = {"/twitchExtras/gifs/height", 112};
     /// The GIFs marked as favourites in the picker, GIPHY ids, newest first
     QStringSetting favoriteGifs = {"/twitchExtras/gifs/favorites", ""};
+    /// The size and place the GIF window was last given by hand, as with
+    /// the points window
+    IntSetting gifWindowWidth = {"/twitchExtras/gifs/windowWidth", 0};
+    IntSetting gifWindowHeight = {"/twitchExtras/gifs/windowHeight", 0};
+    BoolSetting gifWindowPositionSaved = {"/twitchExtras/gifs/positionSaved",
+                                          false};
+    IntSetting gifWindowX = {"/twitchExtras/gifs/windowX", 0};
+    IntSetting gifWindowY = {"/twitchExtras/gifs/windowY", 0};
     /// ChattiFlexii, Twitch-Extras: the size the points window was last
     /// given, 0 for the one it comes up with
     IntSetting twitchExtrasWidth = {"/twitchExtras/windowWidth", 0};
@@ -1296,6 +1304,8 @@ public:
     /// Choosing the badge you wear - needs the browser login, so off until
     /// asked for
     BoolSetting showBadgeButton = {"/ui/buttons/badge", false};
+    /// Twitch's GIF picker - for everyone, so there from the start
+    BoolSetting showGifButton = {"/ui/buttons/gif", true};
     /// Aussehen -> Tabs: the tab follows the channel watched in the browser,
     /// as the Chatterino browser extension says which one that is
     BoolSetting tabFollowsBrowser = {"/ui/tabs/followBrowser", false};
