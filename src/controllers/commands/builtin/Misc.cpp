@@ -21,6 +21,7 @@
 #include "util/IncognitoBrowser.hpp"
 #include "util/StreamLink.hpp"
 #include "util/Twitch.hpp"
+#include "widgets/dialogs/TwitchActionsPopup.hpp"
 #include "widgets/dialogs/UserInfoPopup.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/Notebook.hpp"
@@ -111,6 +112,23 @@ QString user(const CommandContext &ctx)
     }
     openTwitchUsercard(channelName, userName);
 
+    return "";
+}
+
+QString gif(const CommandContext &ctx)
+{
+    if (ctx.channel == nullptr)
+    {
+        return "";
+    }
+    if (ctx.twitchChannel == nullptr)
+    {
+        ctx.channel->addSystemMessage(
+            "GIFs gibt es nur in Twitch-Kanälen.");
+        return "";
+    }
+    TwitchActionsPopup::gifsRequested().invoke(
+        ctx.twitchChannel->getName().toLower());
     return "";
 }
 

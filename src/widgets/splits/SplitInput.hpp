@@ -166,6 +166,9 @@ protected:
     void hideCompletionPopup();
     void insertCompletionText(const QString &input_) const;
     void openEmotePopup();
+    /// The window behind the points beside the input, for this split's
+    /// channel - turned to its GIFs with @a gifs
+    void openTwitchActions(bool gifs);
     /// Shows the moderation assistant button only where the user moderates
     /// ChattiFlexii: which buttons the input bar shows - see the Buttons
     /// page in the settings

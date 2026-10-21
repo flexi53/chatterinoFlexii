@@ -106,6 +106,22 @@ struct ModComment {
 };
 
 /// Reads the saved login, if any, and calls @a done once it is known
+/// What Twitch allows for GIFs in a channel: whether they may be sent
+/// there, the key to search GIPHY with and how tame the GIFs must be
+struct GifPicker {
+    QString apiKey;
+    /// GIPHY's rating to search with - "g", "pg" or "pg-13"
+    QString rating;
+};
+
+/// How sending a GIF went. @a cooldownSeconds is how long until the next
+/// one may go out, sent or not.
+struct GifSent {
+    bool sent = false;
+    QString error;
+    int cooldownSeconds = 0;
+};
+
 void load(QObject *receiver, Done done);
 /// The account signed in, or nothing
 std::optional<Login> currentLogin();
@@ -191,6 +207,16 @@ void subEmotes(const QString &channelId,
 /// Buys @a reward, with @a text where it asks for some, and @a emoteId for
 /// the one that unlocks a chosen emote. Calls back with the balance left.
 /// Works for the channel's own rewards and for those Twitch has everywhere.
+/// Twitch's GIF picker for @a channelId - fails where the channel does not
+/// take GIFs
+void gifPicker(const QString &channelId, std::function<void(GifPicker)> onPicker,
+               Failed onError);
+/// Sends one GIF from GIPHY as a chat message, the way Twitch's own picker
+/// does - only for Tier 2 and 3 subs, one every 30 seconds
+void sendGif(const QString &channelId, const QString &gifId,
+             const QString &gifUrl, const QString &searchTerm,
+             std::function<void(GifSent)> onDone);
+
 void redeemReward(const QString &channelId, const Reward &reward,
                   const QString &text, std::function<void(qint64)> onDone,
                   Failed onError, const QString &emoteId = {});

@@ -384,35 +384,19 @@ void SplitInput::initLayout()
 
     // The channel's poll, prediction and channel points, one window per
     // split - a second click brings it back to the front
-    QObject::connect(
-        this->ui_.twitchActionsButton, &Button::leftClicked, [this] {
-            auto twitch = std::dynamic_pointer_cast<TwitchChannel>(
-                this->split_->getChannel());
-            if (twitch == nullptr)
+    QObject::connect(this->ui_.twitchActionsButton, &Button::leftClicked,
+                     [this] {
+                         this->openTwitchActions(false);
+                     });
+    // /gif, typed here - every split hears it, the one typed in answers
+    this->managedConnections_.managedConnect(
+        TwitchActionsPopup::gifsRequested(), [this](const QString &login) {
+            const auto channel = this->split_->getChannel();
+            if (channel != nullptr && channel->getName().toLower() == login &&
+                this->ui_.textEdit->hasFocus())
             {
-                return;
+                this->openTwitchActions(true);
             }
-            // The split may show another channel by now
-            if (this->twitchActionsPopup_ &&
-                this->twitchActionsPopup_->channelLogin() !=
-                    twitch->getName().toLower())
-            {
-                this->twitchActionsPopup_->close();
-            }
-            if (this->twitchActionsPopup_ &&
-                this->twitchActionsPopup_->isVisible())
-            {
-                this->twitchActionsPopup_->show();
-                this->twitchActionsPopup_->raise();
-                this->twitchActionsPopup_->activateWindow();
-                return;
-            }
-            auto *popup = new TwitchActionsPopup(twitch, this);
-            this->twitchActionsPopup_ = popup;
-            // Right above the points, as the emote window comes up by its
-            // button
-            popup->placeAbove(this->ui_.twitchActionsButton);
-            popup->show();
         });
 
     // open the moderation assistant for this channel
@@ -711,6 +695,42 @@ void SplitInput::updateModAssistButton()
     // Clips are Twitch's, so the button only stands in a Twitch channel
     this->ui_.clipButton->setVisible(twitch != nullptr &&
                                      getSettings()->showClipButton);
+}
+
+void SplitInput::openTwitchActions(bool gifs)
+{
+    auto twitch =
+        std::dynamic_pointer_cast<TwitchChannel>(this->split_->getChannel());
+    if (twitch == nullptr)
+    {
+        return;
+    }
+    // The split may show another channel by now
+    if (this->twitchActionsPopup_ &&
+        this->twitchActionsPopup_->channelLogin() !=
+            twitch->getName().toLower())
+    {
+        this->twitchActionsPopup_->close();
+    }
+    if (this->twitchActionsPopup_ && this->twitchActionsPopup_->isVisible())
+    {
+        this->twitchActionsPopup_->show();
+        this->twitchActionsPopup_->raise();
+        this->twitchActionsPopup_->activateWindow();
+    }
+    else
+    {
+        auto *popup = new TwitchActionsPopup(twitch, this);
+        this->twitchActionsPopup_ = popup;
+        // Right above the points, as the emote window comes up by its
+        // button
+        popup->placeAbove(this->ui_.twitchActionsButton);
+        popup->show();
+    }
+    if (gifs)
+    {
+        this->twitchActionsPopup_->showGifs();
+    }
 }
 
 void SplitInput::openEmotePopup()

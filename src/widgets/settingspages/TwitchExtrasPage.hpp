@@ -29,6 +29,7 @@ private:
     void initLogin(GeneralPageView &layout);
     void initBanner(GeneralPageView &layout);
     void initWindow(GeneralPageView &layout);
+    void initGifs(GeneralPageView &layout);
 
     void showLoginState();
     void startLogin();

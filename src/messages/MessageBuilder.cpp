@@ -69,6 +69,7 @@
 #include <QFileInfo>
 #include <QStringBuilder>
 #include <QTimeZone>
+#include <QUrl>
 
 #include <algorithm>
 #include <array>
@@ -1893,10 +1894,77 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
         });
     twitchEmotes.erase(uniqueEmotes.begin(), uniqueEmotes.end());
 
-    // words
-    QStringList splits = content.split(' ');
+    // ChattiFlexii: GIFs sent through Twitch's GIF picker come as their
+    // title in brackets, with where it stands and the GIF in the tag "gifs"
+    // as "start-end|id|url". The title gives way to the GIF itself, below
+    // the name.
+    struct SentGif {
+        int start = 0;
+        int end = 0;
+        QString id;
+        QString url;
+    };
+    std::vector<SentGif> gifs;
+    for (const auto &entry : tags.value("gifs").toString().split(
+             ',', Qt::SkipEmptyParts))
+    {
+        const auto parts = entry.split('|');
+        if (parts.size() < 3)
+        {
+            continue;
+        }
+        const auto range = parts[0].split('-');
+        // The URL is used as Twitch gives it - it may itself hold a '|'
+        const auto url = parts.mid(2).join('|');
+        const QUrl parsed(url);
+        if (range.size() != 2 || parsed.scheme() != "https" ||
+            !parsed.host().endsWith(".giphy.com"))
+        {
+            continue;
+        }
+        gifs.push_back({range[0].toInt(), range[1].toInt(), parts[1], url});
+    }
 
-    builder.addWords(splits, twitchEmotes, textState);
+    // Whatever is written besides the GIFs stays as words
+    bool onlyGifs = !gifs.empty();
+    if (onlyGifs)
+    {
+        const auto points = content.toUcs4();
+        for (qsizetype i = 0; i < points.size() && onlyGifs; ++i)
+        {
+            const bool inGif = std::ranges::any_of(gifs, [i](const auto &gif) {
+                return i >= gif.start && i <= gif.end;
+            });
+            if (!inGif && !QChar::isSpace(points[i]))
+            {
+                onlyGifs = false;
+            }
+        }
+    }
+
+    // words
+    if (!onlyGifs)
+    {
+        QStringList splits = content.split(' ');
+
+        builder.addWords(splits, twitchEmotes, textState);
+    }
+    for (const auto &gif : gifs)
+    {
+        const auto title = content.left(gif.end + 1).mid(gif.start).trimmed();
+        // GIPHY's own smaller version, for originals too big to show
+        const bool plainId = std::ranges::all_of(gif.id, [](QChar c) {
+            return c.isLetterOrNumber() && c.unicode() < 128;
+        });
+        const auto smaller =
+            plainId && !gif.id.isEmpty()
+                ? QStringLiteral("https://media.giphy.com/media/%1/200.gif")
+                      .arg(gif.id)
+                : QString();
+        builder.emplace<LinebreakElement>(MessageElementFlag::Text);
+        builder.emplace<GifElement>(title, Url{gif.url}, Url{smaller},
+                                    MessageElementFlag::Text);
+    }
 
     // A small caption trailing the message marks a first-time chatter. Set in
     // caps and a size down so it reads as a label rather than as part of what

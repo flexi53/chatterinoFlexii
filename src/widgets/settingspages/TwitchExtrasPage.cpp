@@ -45,6 +45,7 @@ TwitchExtrasPage::TwitchExtrasPage()
     this->initLogin(*this->view_);
     this->initBanner(*this->view_);
     this->initWindow(*this->view_);
+    this->initGifs(*this->view_);
     this->view_->addStretch();
 
     this->loginPoll_.setSingleShot(true);
@@ -150,9 +151,39 @@ void TwitchExtrasPage::initWindow(GeneralPageView &layout)
     layout.addTitle("Umfragen, Vorhersagen und Kanalpunkte");
     layout.addDescription(
         "Neben dem Eingabefeld steht dein Kontostand an Kanalpunkten im "
-        "Kanal. Ein Klick darauf öffnet die Belohnungen zum Einlösen - und "
+        "Kanal. Ein Klick darauf öffnet die Belohnungen zum Einlösen und "
+        "GIFs zum Schicken - und "
         "als Mod das Starten von Umfragen und Vorhersagen. Ob die Anzeige da "
         "ist und wo sie steht, stellst du unter Eingabefeld → Knöpfe ein.");
+}
+
+void TwitchExtrasPage::initGifs(GeneralPageView &layout)
+{
+    auto &s = *getSettings();
+
+    layout.addTitle("GIFs");
+    layout.addDescription(
+        "Twitch lässt Tier-2- und Tier-3-Subs GIFs von GIPHY in den Chat "
+        "schicken. ChattiFlexii zeigt sie als GIF statt nur ihren Titel in "
+        "Klammern - dafür braucht es keine Anmeldung. Selbst schicken geht "
+        "mit der Anmeldung oben: über die Kanalpunkte neben dem Eingabefeld "
+        "→ GIFs, oder mit /gif. Zwischen zwei GIFs liegen bei Twitch 30 "
+        "Sekunden.");
+
+    SettingWidget::checkbox("GIFs im Chat zeigen", s.showChatGifs)
+        ->setTooltip("Ohne Haken steht nur der Titel des GIFs da.")
+        ->addKeywords({"gif", "giphy", "bild", "animiert"})
+        ->addTo(layout);
+    SettingWidget::intInput("Höhe der GIFs (Pixel)", s.chatGifHeight,
+                            {.min = 40, .max = 300, .singleStep = 8})
+        ->setTooltip("Breite GIFs werden höchstens dreimal so breit.")
+        ->addKeywords({"gif", "größe", "höhe"})
+        ->addTo(layout);
+
+    addStandardButton(layout, "GIFs zeigen, 112 Pixel hoch", [&s] {
+        s.showChatGifs.setValue(s.showChatGifs.getDefaultValue());
+        s.chatGifHeight.setValue(s.chatGifHeight.getDefaultValue());
+    });
 }
 
 void TwitchExtrasPage::showLoginState()

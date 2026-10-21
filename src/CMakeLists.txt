@@ -602,6 +602,8 @@ set(SOURCE_FILES
         providers/twitch/pubsubmessages/Unlisten.cpp
         providers/twitch/pubsubmessages/Unlisten.hpp
 
+        providers/twitch/api/Giphy.cpp
+        providers/twitch/api/Giphy.hpp
         providers/twitch/api/Helix.cpp
         providers/twitch/api/Helix.hpp
         providers/twitch/api/ModGql.cpp

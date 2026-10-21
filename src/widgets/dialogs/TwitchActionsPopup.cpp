@@ -4,6 +4,9 @@
 
 #include "widgets/dialogs/TwitchActionsPopup.hpp"
 
+#include "common/network/NetworkRequest.hpp"
+#include "common/network/NetworkResult.hpp"
+#include "providers/twitch/api/Giphy.hpp"
 #include "providers/twitch/ProfilePictures.hpp"
 #include "providers/twitch/pubsubmessages/Polls.hpp"
 #include "providers/twitch/pubsubmessages/Predictions.hpp"
@@ -19,14 +22,16 @@
 
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <QDateTime>
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
 #include <QGridLayout>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QHideEvent>
 #include <QShowEvent>
 #include <QAction>
-#include <QTimer>
+#include <QBuffer>
 #include <QIcon>
 #include <QInputDialog>
 #include <QLabel>
@@ -34,6 +39,7 @@
 #include <QLocale>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QMovie>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
@@ -42,6 +48,7 @@
 #include <QSizeGrip>
 #include <QSpinBox>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -60,6 +67,17 @@ constexpr int TILE_PICTURE = 36;
 constexpr int TILE_COLUMNS = 3;
 constexpr int MAX_POLL_CHOICES = 5;
 constexpr int MAX_OUTCOMES = 10;
+constexpr int GIF_TILE_HEIGHT = 96;
+/// How long a search waits for the typing to stop
+constexpr int GIF_SEARCH_DELAY_MS = 400;
+
+/// When the next GIF may go out, by channel id - Twitch lets one through
+/// every 30 seconds, whichever window it was sent from
+QHash<QString, QDateTime> &gifWaits()
+{
+    static QHash<QString, QDateTime> waits;
+    return waits;
+}
 
 /// The pages under the section buttons, in the order they are added
 enum Page {
@@ -67,6 +85,7 @@ enum Page {
     RewardsPage = 1,
     PollPage = 2,
     PredictionPage = 3,
+    GifPage = 4,
 };
 
 QString points(qint64 value)
@@ -262,6 +281,176 @@ private:
     QPixmap picture_;
 };
 
+/// One GIF in the picker: still until the pointer rests on it, then it
+/// moves. A click sends it, a right click makes it a favourite.
+class GifTile : public QWidget
+{
+public:
+    GifTile(giphy::Gif gif, QWidget *parent)
+        : QWidget(parent)
+        , gif_(std::move(gif))
+    {
+        this->setFixedSize(TILE_WIDTH, GIF_TILE_HEIGHT);
+        this->setCursor(Qt::PointingHandCursor);
+        this->setToolTip(this->gif_.title +
+                         QStringLiteral("\n\nKlick: schicken · Rechtsklick: "
+                                        "Favorit"));
+        this->fetch(this->gif_.still, [this](const QByteArray &bytes) {
+            this->still_.loadFromData(bytes);
+            this->update();
+        });
+    }
+
+    std::function<void()> onClick;
+    std::function<void()> onFavorite;
+
+protected:
+    void paintEvent(QPaintEvent * /*event*/) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+
+        const QRectF whole = QRectF(this->rect()).adjusted(1, 1, -1, -1);
+        QPainterPath round;
+        round.addRoundedRect(whole, 8, 8);
+        painter.setClipPath(round);
+        painter.fillRect(whole, getTheme()->isLightTheme()
+                                    ? QColor(0, 0, 0, 18)
+                                    : QColor(255, 255, 255, 14));
+
+        // The moving one while the pointer is on it, the still one otherwise;
+        // either fills the tile, the middle of it showing
+        const auto frame = this->movie_ != nullptr && this->hovered_
+                               ? this->movie_->currentPixmap()
+                               : this->still_;
+        if (!frame.isNull())
+        {
+            const auto size =
+                QSizeF(frame.size()).scaled(whole.size(),
+                                            Qt::KeepAspectRatioByExpanding);
+            QRectF where(QPointF(), size);
+            where.moveCenter(whole.center());
+            painter.drawPixmap(where, frame, QRectF(frame.rect()));
+        }
+        painter.setClipping(false);
+
+        if (giphy::isFavorite(this->gif_.id))
+        {
+            auto font = this->font();
+            font.setPointSizeF(font.pointSizeF() * 1.2);
+            painter.setFont(font);
+            const QRectF star(whole.right() - 24, whole.top() + 3, 21, 21);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(0, 0, 0, 120));
+            painter.drawEllipse(star);
+            painter.setPen(QColor("#ffd34d"));
+            painter.drawText(star, Qt::AlignCenter, QStringLiteral("★"));
+        }
+
+        if (this->hovered_)
+        {
+            painter.setPen(QPen(getTheme()->accent, 2));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(whole.adjusted(1, 1, -1, -1), 7, 7);
+        }
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        event->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (!this->rect().contains(event->position().toPoint()))
+        {
+            return;
+        }
+        if (event->button() == Qt::LeftButton && this->onClick)
+        {
+            auto onClick = this->onClick;
+            onClick();
+        }
+        else if (event->button() == Qt::RightButton)
+        {
+            QMenu menu;
+            auto *favorite = menu.addAction(
+                giphy::isFavorite(this->gif_.id)
+                    ? QStringLiteral("Aus den Favoriten nehmen")
+                    : QStringLiteral("Zu den Favoriten"));
+            if (menu.exec(event->globalPosition().toPoint()) == favorite &&
+                this->onFavorite)
+            {
+                auto onFavorite = this->onFavorite;
+                onFavorite();
+                this->update();
+            }
+        }
+    }
+
+    void enterEvent(QEnterEvent * /*event*/) override
+    {
+        this->hovered_ = true;
+        if (this->movie_ != nullptr)
+        {
+            this->movie_->setPaused(false);
+        }
+        else if (!this->fetchingMoving_ && !this->gif_.moving.isEmpty())
+        {
+            // Only fetched once the pointer comes - two dozen moving GIFs at
+            // once would cost more than the window is worth
+            this->fetchingMoving_ = true;
+            this->fetch(this->gif_.moving, [this](const QByteArray &bytes) {
+                this->movingBytes_ = bytes;
+                this->buffer_ = new QBuffer(&this->movingBytes_, this);
+                this->movie_ = new QMovie(this->buffer_, {}, this);
+                QObject::connect(this->movie_, &QMovie::frameChanged, this,
+                                 [this] {
+                                     this->update();
+                                 });
+                this->movie_->start();
+                this->movie_->setPaused(!this->hovered_);
+            });
+        }
+        this->update();
+    }
+
+    void leaveEvent(QEvent * /*event*/) override
+    {
+        this->hovered_ = false;
+        if (this->movie_ != nullptr)
+        {
+            this->movie_->setPaused(true);
+        }
+        this->update();
+    }
+
+private:
+    void fetch(const QString &url, std::function<void(QByteArray)> done)
+    {
+        if (url.isEmpty())
+        {
+            return;
+        }
+        NetworkRequest(QUrl(url))
+            .timeout(15000)
+            .caller(this)
+            .onSuccess([done](const NetworkResult &result) {
+                done(result.getData());
+            })
+            .execute();
+    }
+
+    giphy::Gif gif_;
+    bool hovered_ = false;
+    bool fetchingMoving_ = false;
+    QPixmap still_;
+    QByteArray movingBytes_;
+    QBuffer *buffer_{};
+    QMovie *movie_{};
+};
+
 QLabel *mutedLabel(const QString &text = {})
 {
     auto *label = new QLabel(text);
@@ -313,6 +502,7 @@ TwitchActionsPopup::TwitchActionsPopup(
         for (const auto &[text, page] :
              std::initializer_list<std::pair<const char *, int>>{
                  {"Belohnungen", RewardsPage},
+                 {"GIFs", GifPage},
                  {"Umfrage starten", PollPage},
                  {"Wette starten", PredictionPage}})
         {
@@ -325,13 +515,24 @@ TwitchActionsPopup::TwitchActionsPopup(
         }
         row->addStretch(1);
         this->sectionGroup_->button(RewardsPage)->setChecked(true);
+        // GIFs are for everyone, starting polls and predictions for mods
+        this->pollButton_ =
+            qobject_cast<QPushButton *>(this->sectionGroup_->button(PollPage));
+        this->predictionButton_ = qobject_cast<QPushButton *>(
+            this->sectionGroup_->button(PredictionPage));
+        this->pollButton_->setVisible(this->moderates_);
+        this->predictionButton_->setVisible(this->moderates_);
         QObject::connect(this->sectionGroup_, &QButtonGroup::idClicked, this,
                          [this](int page) {
                              this->pages_->setCurrentIndex(page);
                              this->say({});
+                             if (page == GifPage)
+                             {
+                                 this->loadGifPicker();
+                                 this->showGifWait();
+                             }
                          });
     }
-    this->sections_->setVisible(this->moderates_);
     layout->addWidget(this->sections_);
 
     this->pages_ = new QStackedWidget;
@@ -343,6 +544,7 @@ TwitchActionsPopup::TwitchActionsPopup(
                                              : new QWidget);
     this->pages_->addWidget(this->moderates_ ? this->buildPredictionPage()
                                              : new QWidget);
+    this->pages_->addWidget(this->buildGifPage());
     layout->addWidget(this->pages_, 1);
 
     auto *bottom = new QHBoxLayout;
@@ -806,7 +1008,7 @@ void TwitchActionsPopup::hideEvent(QHideEvent *event)
 
 void TwitchActionsPopup::showState()
 {
-    this->sections_->setVisible(this->moderates_ && this->loggedIn_);
+    this->sections_->setVisible(this->loggedIn_);
     if (!this->loggedIn_)
     {
         this->pages_->setCurrentIndex(LoginPage);
@@ -820,6 +1022,10 @@ void TwitchActionsPopup::showState()
         this->pages_->setCurrentIndex(this->sectionGroup_->checkedId() > 0
                                           ? this->sectionGroup_->checkedId()
                                           : RewardsPage);
+        if (this->pages_->currentIndex() == GifPage)
+        {
+            this->loadGifPicker();
+        }
     }
 
     if (!this->moderates_)
@@ -1167,6 +1373,315 @@ void TwitchActionsPopup::say(const QString &text, bool error)
               : QStringLiteral("color: %1;")
                     .arg(getTheme()->messages.textColors.system.name()));
     this->status_->setText(text);
+}
+
+pajlada::Signals::Signal<QString> &TwitchActionsPopup::gifsRequested()
+{
+    static pajlada::Signals::Signal<QString> signal;
+    return signal;
+}
+
+void TwitchActionsPopup::showGifs()
+{
+    this->sectionGroup_->button(GifPage)->setChecked(true);
+    if (this->loggedIn_)
+    {
+        this->pages_->setCurrentIndex(GifPage);
+        this->loadGifPicker();
+        this->showGifWait();
+    }
+    if (this->gifSearch_->isVisible())
+    {
+        this->gifSearch_->setFocus();
+    }
+}
+
+QWidget *TwitchActionsPopup::buildGifPage()
+{
+    auto *page = new QWidget;
+    auto *box = new QVBoxLayout(page);
+    box->setContentsMargins(0, 0, 0, 0);
+    box->setSpacing(6);
+
+    auto *row = new QHBoxLayout;
+    row->setSpacing(4);
+    this->gifSearch_ = new QLineEdit;
+    this->gifSearch_->setPlaceholderText(QStringLiteral("GIPHY durchsuchen …"));
+    this->gifSearch_->setMaxLength(giphy::MAX_SEARCH);
+    this->gifSearch_->setClearButtonEnabled(true);
+    row->addWidget(this->gifSearch_, 1);
+    auto *which = new QButtonGroup(page);
+    which->setExclusive(true);
+    this->gifTrending_ = new QPushButton(QStringLiteral("Beliebt"));
+    this->gifFavorites_ = new QPushButton(QStringLiteral("★ Favoriten"));
+    for (auto *button : {this->gifTrending_, this->gifFavorites_})
+    {
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        this->quietButtons_.push_back(button);
+        which->addButton(button);
+        row->addWidget(button);
+    }
+    this->gifTrending_->setChecked(true);
+    box->addLayout(row);
+
+    auto *scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setStyleSheet(QStringLiteral("QScrollArea, QScrollArea > QWidget "
+                                         "> QWidget { background: "
+                                         "transparent; }"));
+    auto *inner = new QWidget;
+    auto *list = new QVBoxLayout(inner);
+    list->setContentsMargins(0, 0, 0, 0);
+    this->gifEmpty_ = mutedLabel();
+    this->gifEmpty_->hide();
+    list->addWidget(this->gifEmpty_);
+    this->gifGrid_ = new QGridLayout;
+    this->gifGrid_->setSpacing(8);
+    this->gifGrid_->setAlignment(Qt::AlignTop | Qt::AlignHCenter);
+    list->addLayout(this->gifGrid_);
+    this->gifMore_ = new QPushButton(QStringLiteral("Mehr laden"));
+    this->gifMore_->setCursor(Qt::PointingHandCursor);
+    this->gifMore_->hide();
+    this->quietButtons_.push_back(this->gifMore_);
+    list->addWidget(this->gifMore_, 0, Qt::AlignHCenter);
+    list->addStretch(1);
+    scroll->setWidget(inner);
+    box->addWidget(scroll, 1);
+
+    // GIPHY asks to be named where its GIFs are shown
+    auto *credit = mutedLabel(QStringLiteral("GIFs von GIPHY"));
+    credit->setAlignment(Qt::AlignRight);
+    box->addWidget(credit);
+
+    this->gifDelay_ = new QTimer(this);
+    this->gifDelay_->setSingleShot(true);
+    this->gifDelay_->setInterval(GIF_SEARCH_DELAY_MS);
+    QObject::connect(this->gifDelay_, &QTimer::timeout, this, [this] {
+        this->loadGifs(false);
+    });
+    QObject::connect(this->gifSearch_, &QLineEdit::textChanged, this, [this] {
+        // Typing searches - away from the favourites, which have no search
+        if (this->gifFavorites_->isChecked())
+        {
+            this->gifTrending_->setChecked(true);
+        }
+        this->gifDelay_->start();
+    });
+    QObject::connect(this->gifTrending_, &QPushButton::clicked, this, [this] {
+        this->loadGifs(false);
+    });
+    QObject::connect(this->gifFavorites_, &QPushButton::clicked, this, [this] {
+        this->loadGifs(false);
+    });
+    QObject::connect(this->gifMore_, &QPushButton::clicked, this, [this] {
+        this->loadGifs(true);
+    });
+
+    this->gifWaitTimer_ = new QTimer(this);
+    this->gifWaitTimer_->setInterval(1000);
+    QObject::connect(this->gifWaitTimer_, &QTimer::timeout, this, [this] {
+        this->showGifWait();
+    });
+
+    return page;
+}
+
+void TwitchActionsPopup::loadGifPicker()
+{
+    if (!this->gifKey_.isEmpty() || this->gifPickerLoading_ ||
+        !this->loggedIn_)
+    {
+        return;
+    }
+    if (this->channelId_.isEmpty())
+    {
+        this->gifEmpty_->setText(
+            QStringLiteral("Der Kanal ist noch nicht ganz geladen. Versuch es "
+                           "gleich noch einmal."));
+        this->gifEmpty_->show();
+        return;
+    }
+    this->gifPickerLoading_ = true;
+    this->gifEmpty_->setText(QStringLiteral("Frage Twitch nach den GIFs …"));
+    this->gifEmpty_->show();
+
+    QPointer<TwitchActionsPopup> self(this);
+    modgql::gifPicker(
+        this->channelId_,
+        [self](const modgql::GifPicker &picker) {
+            if (!self)
+            {
+                return;
+            }
+            self->gifPickerLoading_ = false;
+            self->gifKey_ = picker.apiKey;
+            self->gifRating_ = picker.rating;
+            self->loadGifs(false);
+        },
+        [self](const QString &error) {
+            if (!self)
+            {
+                return;
+            }
+            self->gifPickerLoading_ = false;
+            self->gifEmpty_->setText(error);
+            self->gifEmpty_->show();
+        });
+}
+
+void TwitchActionsPopup::loadGifs(bool more)
+{
+    if (this->gifKey_.isEmpty())
+    {
+        this->loadGifPicker();
+        return;
+    }
+    this->gifDelay_->stop();
+
+    if (!more)
+    {
+        this->gifOffset_ = 0;
+        this->gifCount_ = 0;
+        while (auto *item = this->gifGrid_->takeAt(0))
+        {
+            if (auto *widget = item->widget())
+            {
+                widget->deleteLater();
+            }
+            delete item;
+        }
+    }
+    this->gifMore_->hide();
+
+    const bool favorites = this->gifFavorites_->isChecked();
+    const auto search = favorites ? QString() : this->gifSearch_->text().trimmed();
+    const auto ids = favorites ? giphy::favorites() : QStringList();
+    if (favorites && ids.isEmpty())
+    {
+        this->gifEmpty_->setText(QStringLiteral(
+            "Noch keine Favoriten. Ein Rechtsklick auf ein GIF macht es zu "
+            "einem."));
+        this->gifEmpty_->show();
+        return;
+    }
+    this->gifEmpty_->setText(QStringLiteral("Lädt …"));
+    this->gifEmpty_->setVisible(!more);
+
+    const auto request = ++this->gifRequest_;
+    QPointer<TwitchActionsPopup> self(this);
+    giphy::page(
+        this->gifKey_, this->gifRating_, search, ids, this->gifOffset_, this,
+        [self, request, search](std::vector<giphy::Gif> gifs, bool hasMore) {
+            if (!self || request != self->gifRequest_)
+            {
+                return;
+            }
+            self->gifOffset_ += giphy::PAGE_SIZE;
+            self->gifEmpty_->setVisible(gifs.empty() && self->gifCount_ == 0);
+            self->gifEmpty_->setText(
+                search.isEmpty()
+                    ? QStringLiteral("Keine GIFs gefunden.")
+                    : QStringLiteral("Nichts gefunden zu „%1“.").arg(search));
+            for (auto &gif : gifs)
+            {
+                auto *tile = new GifTile(gif, nullptr);
+                tile->onClick = [self, gif] {
+                    if (self)
+                    {
+                        self->sendGif(gif);
+                    }
+                };
+                tile->onFavorite = [self, id = gif.id] {
+                    if (!giphy::toggleFavorite(id) && self)
+                    {
+                        self->say(QStringLiteral("Mehr als %1 Favoriten gehen "
+                                                 "nicht - nimm erst einen "
+                                                 "heraus.")
+                                      .arg(giphy::MAX_FAVORITES),
+                                  true);
+                    }
+                };
+                self->gifGrid_->addWidget(tile, self->gifCount_ / TILE_COLUMNS,
+                                          self->gifCount_ % TILE_COLUMNS);
+                self->gifCount_++;
+            }
+            self->gifMore_->setVisible(hasMore);
+        },
+        [self, request](const QString &error) {
+            if (!self || request != self->gifRequest_)
+            {
+                return;
+            }
+            self->gifEmpty_->setText(error);
+            self->gifEmpty_->show();
+        });
+}
+
+void TwitchActionsPopup::sendGif(const giphy::Gif &gif)
+{
+    auto &until = gifWaits()[this->channelId_];
+    if (until.isValid() && until > QDateTime::currentDateTimeUtc())
+    {
+        this->showGifWait();
+        return;
+    }
+    // Held until Twitch answers, so a second click does not send it twice
+    until = QDateTime::currentDateTimeUtc().addSecs(60);
+    this->say(QStringLiteral("Schicke „%1“ …").arg(gif.title));
+
+    QPointer<TwitchActionsPopup> self(this);
+    const auto channelId = this->channelId_;
+    const auto search =
+        this->gifFavorites_->isChecked() ? QString() : this->gifSearch_->text();
+    modgql::sendGif(
+        channelId, gif.id, gif.url, search.trimmed(),
+        [self, channelId, title = gif.title](const modgql::GifSent &result) {
+            gifWaits()[channelId] =
+                QDateTime::currentDateTimeUtc().addSecs(result.cooldownSeconds);
+            if (!self)
+            {
+                return;
+            }
+            if (result.sent)
+            {
+                self->say(QStringLiteral("„%1“ geschickt.").arg(title));
+                self->gifWaitTimer_->start();
+            }
+            else
+            {
+                self->say(result.error, true);
+                if (result.cooldownSeconds > 0)
+                {
+                    self->gifWaitTimer_->start();
+                }
+            }
+        });
+}
+
+void TwitchActionsPopup::showGifWait()
+{
+    const auto until = gifWaits().value(this->channelId_);
+    const auto left =
+        until.isValid() ? QDateTime::currentDateTimeUtc().secsTo(until) : 0;
+    if (left <= 0)
+    {
+        if (this->gifWaitTimer_->isActive())
+        {
+            this->gifWaitTimer_->stop();
+            this->say(QStringLiteral("Das nächste GIF kann raus."));
+        }
+        return;
+    }
+    if (left > 45)
+    {
+        // Still waiting for Twitch's answer
+        return;
+    }
+    this->gifWaitTimer_->start();
+    this->say(QStringLiteral("Das nächste GIF in %1 s.").arg(left));
 }
 
 }  // namespace chatterino

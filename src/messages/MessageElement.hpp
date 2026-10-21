@@ -788,6 +788,35 @@ private:
     ImageSet images_;
 };
 
+/// ChattiFlexii: a GIF sent through Twitch's GIF picker, shown at a fixed
+/// height instead of the title Twitch writes into the message
+class GifElement : public MessageElement
+{
+public:
+    static constexpr std::string_view TYPE = "gif";
+
+    /// @a fallback is a smaller version of the same GIF, for when the
+    /// original is too big to keep in memory
+    GifElement(const QString &title, const Url &url, const Url &fallback,
+               MessageElementFlags flags);
+
+    void addToContainer(MessageLayoutContainer &container,
+                        const MessageLayoutContext &ctx) override;
+
+    QJsonObject toJson() const override;
+    std::string_view type() const override;
+
+    std::unique_ptr<MessageElement> clone() const override;
+
+private:
+    QString title_;
+    Url url_;
+    Url fallbackUrl_;
+    ImagePtr image_;
+    ImagePtr fallback_;
+    std::unique_ptr<TextElement> text_;
+};
+
 class ReplyCurveElement : public MessageElement
 {
 public:

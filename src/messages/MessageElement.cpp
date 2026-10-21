@@ -1624,6 +1624,82 @@ std::string_view ScalingImageElement::type() const
     return std::remove_pointer_t<decltype(this)>::TYPE;
 }
 
+GifElement::GifElement(const QString &title, const Url &url,
+                       const Url &fallback, MessageElementFlags flags)
+    : MessageElement(flags)
+    , title_(title)
+    , url_(url)
+    , fallbackUrl_(fallback)
+    , image_(Image::fromUrl(url))
+    , fallback_(fallback.string.isEmpty() ? Image::getEmpty()
+                                          : Image::fromUrl(fallback))
+    , text_(std::make_unique<TextElement>(title, flags, MessageColor::System))
+{
+    this->setTooltip(title);
+}
+
+void GifElement::addToContainer(MessageLayoutContainer &container,
+                                const MessageLayoutContext &ctx)
+{
+    if (ctx.flags.hasNone(this->getFlags()))
+    {
+        return;
+    }
+
+    // The original where it can be shown, else GIPHY's smaller one - an
+    // original of many frames can be more than an image may take in memory
+    auto image = this->image_;
+    if (image->isEmpty())
+    {
+        image = this->fallback_;
+    }
+
+    if (!getSettings()->showChatGifs || image->isEmpty() ||
+        !ctx.flags.has(MessageElementFlag::EmoteImage))
+    {
+        this->text_->addToContainer(container, ctx);
+        return;
+    }
+
+    image->load();
+    const qreal height =
+        std::clamp(getSettings()->chatGifHeight.getValue(), 40, 300) *
+        container.getScale();
+    // Until it is there, a square keeps its place; wide ones at most three
+    // times as wide as high
+    qreal width = height;
+    if (image->loaded() && image->height() > 0)
+    {
+        width = std::clamp(height * image->width() / image->height(),
+                           height / 4, height * 3);
+    }
+    container.addElement(
+        new ImageLayoutElement(*this, image, QSizeF(width, height)));
+}
+
+std::unique_ptr<MessageElement> GifElement::clone() const
+{
+    auto el = std::make_unique<GifElement>(this->title_, this->url_,
+                                           this->fallbackUrl_, this->getFlags());
+    el->cloneFrom(*this);
+    return el;
+}
+
+QJsonObject GifElement::toJson() const
+{
+    auto base = MessageElement::toJson();
+    base["type"_L1] = u"GifElement"_s;
+    base["title"_L1] = this->title_;
+    base["url"_L1] = this->url_.string;
+
+    return base;
+}
+
+std::string_view GifElement::type() const
+{
+    return std::remove_pointer_t<decltype(this)>::TYPE;
+}
+
 ReplyCurveElement::ReplyCurveElement()
     : MessageElement(MessageElementFlag::RepliedMessage)
 {

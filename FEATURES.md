@@ -548,6 +548,13 @@ account, kept in the keychain only.
   them, with a line to leave one
 - The broadcaster makes someone an **editor**, or takes it back, with the
   **Editor** button on their user card, beside mod and VIP
+- **GIFs** that Tier 2 and 3 subs send through Twitch's GIF picker show
+  as the moving GIF below the name instead of their title in brackets -
+  this needs no login, and the height is set on the Twitch-Extras page.
+  Sending one yourself goes through **GIFs** in the points window or
+  `/gif`: GIPHY's popular ones, a search and favourites (right click),
+  still until the pointer rests on one; a click sends it, and the window
+  counts down Twitch's 30 seconds until the next
 - Twitch does not offer this way to other apps; if it changes something,
   it may stop working without warning
 

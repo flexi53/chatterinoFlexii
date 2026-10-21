@@ -314,6 +314,12 @@ public:
     /// outcome, separated by commas
     QStringSetting predictionStakes = {"/twitchExtras/predictionStakes",
                                        "10, 100, 500, 1000, 5000"};
+    /// ChattiFlexii, Twitch-Extras: GIFs people sent through Twitch's GIF
+    /// picker show as the GIF instead of its title in brackets, this high
+    BoolSetting showChatGifs = {"/twitchExtras/gifs/show", true};
+    IntSetting chatGifHeight = {"/twitchExtras/gifs/height", 112};
+    /// The GIFs marked as favourites in the picker, GIPHY ids, newest first
+    QStringSetting favoriteGifs = {"/twitchExtras/gifs/favorites", ""};
     /// ChattiFlexii, Twitch-Extras: the size the points window was last
     /// given, 0 for the one it comes up with
     IntSetting twitchExtrasWidth = {"/twitchExtras/windowWidth", 0};

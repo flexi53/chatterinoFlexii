@@ -18,6 +18,7 @@
 #include <QUrlQuery>
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -1254,6 +1255,152 @@ void subEmotes(const QString &channelId,
         })
         .onError([onError](const NetworkResult &result) {
             onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+void gifPicker(const QString &channelId, std::function<void(GifPicker)> onPicker,
+               Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    static const auto *query = R"(
+        query ChattiGifPickerConfig($channelID: ID!) {
+            gifPickerConfig(channelID: $channelID) {
+                isEnabled isAllowlisted apiKey contentRating
+            }
+        }
+    )";
+    gqlRequest({{"query", query},
+                {"variables", QJsonObject{{"channelID", channelId}}}},
+               true)
+        .onSuccess([onPicker, onError](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onError(explain(error));
+                return;
+            }
+            const auto config = answer.value("data")
+                                    .toObject()
+                                    .value("gifPickerConfig")
+                                    .toObject();
+            if (!config.value("isEnabled").toBool() ||
+                !config.value("isAllowlisted").toBool())
+            {
+                onError("In diesem Kanal gibt es keine GIFs.");
+                return;
+            }
+            const auto key = config.value("apiKey").toString();
+            if (key.isEmpty())
+            {
+                onError("Twitch hat keinen Schlüssel für die GIF-Suche "
+                        "geschickt. Versuch es gleich noch einmal.");
+                return;
+            }
+            // Twitch names the rating its own way; GIPHY wants its words
+            const auto rating = config.value("contentRating").toString();
+            onPicker({
+                .apiKey = key,
+                .rating = rating == "PG_13"  ? QStringLiteral("pg-13")
+                          : rating == "G_PG" ? QStringLiteral("pg")
+                                             : QStringLiteral("g"),
+            });
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError(result.status() == 401
+                        ? QStringLiteral("Die Anmeldung bei Twitch ist "
+                                         "abgelaufen.")
+                        : "Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+void sendGif(const QString &channelId, const QString &gifId,
+             const QString &gifUrl, const QString &searchTerm,
+             std::function<void(GifSent)> onDone)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onDone({.error = "Nicht bei Twitch angemeldet."});
+        return;
+    }
+    static const auto *mutation = R"(
+        mutation ChattiSendGifMessage($input: SendGifMessageInput!) {
+            sendGifMessage(input: $input) {
+                error secondsUntilCanSend message { id }
+            }
+        }
+    )";
+    QJsonObject input{
+        {"channelID", channelId},
+        {"gifID", gifId},
+        {"gifURL", gifUrl},
+    };
+    if (!searchTerm.isEmpty())
+    {
+        input.insert("searchTerm", searchTerm);
+    }
+    gqlRequest({{"query", mutation},
+                {"variables", QJsonObject{{"input", input}}}},
+               true)
+        .onSuccess([onDone](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onDone({.error = explain(error)});
+                return;
+            }
+            const auto sent = answer.value("data")
+                                  .toObject()
+                                  .value("sendGifMessage")
+                                  .toObject();
+            const auto wait = sent.value("secondsUntilCanSend").toDouble();
+            const int cooldown =
+                std::isfinite(wait)
+                    ? int(std::ceil(std::clamp(wait, 0.0, 86400.0)))
+                    : 0;
+            const auto refused = sent.value("error").toString();
+            if (refused.isEmpty() &&
+                !sent.value("message").toObject().value("id").toString().isEmpty())
+            {
+                onDone({.sent = true, .cooldownSeconds = cooldown});
+                return;
+            }
+            qCWarning(chatterinoTwitch) << "sendGifMessage refused:" << refused;
+            // What Twitch says back is a code; this is what it means
+            QString why;
+            if (cooldown > 0)
+            {
+                why = QStringLiteral("Zwischen zwei GIFs musst du kurz warten.");
+            }
+            else if (refused == "TEMPORARILY_UNAVAILABLE")
+            {
+                why = QStringLiteral(
+                    "GIFs gehen bei Twitch gerade nicht. Versuch es später.");
+            }
+            else
+            {
+                why = QStringLiteral(
+                    "Twitch hat das GIF nicht angenommen. GIFs senden dürfen "
+                    "nur Tier-2- und Tier-3-Subs, und der Chat darf es nicht "
+                    "gerade verbieten (etwa Emote-only).");
+            }
+            onDone({.error = why, .cooldownSeconds = cooldown});
+        })
+        .onError([onDone](const NetworkResult &result) {
+            onDone({.error = result.status() == 401
+                                 ? QStringLiteral("Die Anmeldung bei Twitch "
+                                                  "ist abgelaufen.")
+                                 : QStringLiteral(
+                                       "Unklar, ob das GIF angekommen ist - "
+                                       "schau in den Chat, bevor du es noch "
+                                       "einmal schickst.")});
         })
         .execute();
 }

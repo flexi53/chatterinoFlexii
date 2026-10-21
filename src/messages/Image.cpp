@@ -579,6 +579,14 @@ void Image::actuallyLoad()
             qCDebug(chatterinoImage) << "image too large in RAM";
 
             shared->empty_ = true;
+            // ChattiFlexii: whoever shows it may have something smaller to
+            // fall back on (a GIF from GIPHY does) - that needs a new layout
+            postToGuiThread([] {
+                if (auto *app = tryGetApp())
+                {
+                    app->getWindows()->forceLayoutChannelViews();
+                }
+            });
             return;
         }
 
