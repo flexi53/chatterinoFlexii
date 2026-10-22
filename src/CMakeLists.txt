@@ -116,6 +116,8 @@ set(SOURCE_FILES
         controllers/commands/builtin/twitch/GetVIPs.hpp
         controllers/commands/builtin/twitch/LowTrust.cpp
         controllers/commands/builtin/twitch/LowTrust.hpp
+        controllers/commands/builtin/twitch/ModTools.cpp
+        controllers/commands/builtin/twitch/ModTools.hpp
         controllers/commands/builtin/twitch/Pin.cpp
         controllers/commands/builtin/twitch/Pin.hpp
         controllers/commands/builtin/twitch/Poll.cpp
@@ -529,6 +531,8 @@ set(SOURCE_FILES
 
         providers/twitch/ChannelPointReward.cpp
         providers/twitch/ChannelPointReward.hpp
+        providers/twitch/NameHistory.cpp
+        providers/twitch/NameHistory.hpp
         providers/twitch/ProfilePictures.cpp
         providers/twitch/ProfilePictures.hpp
         providers/twitch/IrcMessageHandler.cpp
@@ -608,6 +612,8 @@ set(SOURCE_FILES
         providers/twitch/api/Helix.hpp
         providers/twitch/api/ModGql.cpp
         providers/twitch/api/ModGql.hpp
+        providers/twitch/api/ModHelix.cpp
+        providers/twitch/api/ModHelix.hpp
 
         singletons/CrashHandler.cpp
         singletons/CrashHandler.hpp
@@ -903,6 +909,14 @@ set(SOURCE_FILES
         widgets/dialogs/ModerationAssistantPopup.hpp
         widgets/dialogs/TwitchActionsPopup.cpp
         widgets/dialogs/TwitchActionsPopup.hpp
+        widgets/dialogs/CrossBanWindow.cpp
+        widgets/dialogs/CrossBanWindow.hpp
+        widgets/dialogs/ModLogWindow.cpp
+        widgets/dialogs/ModLogWindow.hpp
+        widgets/dialogs/ModToolWindow.cpp
+        widgets/dialogs/ModToolWindow.hpp
+        widgets/dialogs/UnbanRequestsWindow.cpp
+        widgets/dialogs/UnbanRequestsWindow.hpp
         widgets/dialogs/AlertLevelBar.cpp
         widgets/dialogs/AlertLevelBar.hpp
         widgets/dialogs/BadgePicker.cpp

@@ -1405,4 +1405,243 @@ void sendGif(const QString &channelId, const QString &gifId,
         .execute();
 }
 
+void assignLeadMod(const QString &channelId, const QString &targetId,
+                   Done onDone, Failed onError)
+{
+    mutate(persisted("AssignChannelRole",
+                     "2d373c90d0d0e6d4fe771bc6136febe6a148eb3d5700d2a0575883a0"
+                     "43fbd581",
+                     {{"input", QJsonObject{{"channelID", channelId},
+                                            {"targetUserID", targetId},
+                                            {"roleID", "lead_mod"}}}}),
+           "assignChannelRole", true, std::move(onDone), std::move(onError));
+}
+
+void unassignLeadMod(const QString &channelId, const QString &targetId,
+                     Done onDone, Failed onError)
+{
+    mutate(persisted("UnassignChannelRole",
+                     "5edbf17877acdb91e65243b5148cfd15b98adc6d8f980492dcde9a7f"
+                     "2e8255e2",
+                     {{"input", QJsonObject{{"channelID", channelId},
+                                            {"targetUserID", targetId},
+                                            {"roleID", "lead_mod"}}}}),
+           "unassignChannelRole", true, std::move(onDone), std::move(onError));
+}
+
+void deleteModComment(const QString &channelId, const QString &commentId,
+                      Done onDone, Failed onError)
+{
+    static const auto *mutation = R"(
+        mutation ChattiDeleteModeratorComment(
+            $input: DeleteModeratorCommentInput!
+        ) {
+            deleteModeratorComment(input: $input) { comment { id } }
+        }
+    )";
+    const QJsonObject input{
+        {"ID", commentId},
+        {"channelID", channelId},
+    };
+    mutate({{"query", mutation}, {"variables", QJsonObject{{"input", input}}}},
+           "deleteModeratorComment", false, std::move(onDone),
+           std::move(onError));
+}
+
+namespace {
+
+/// The words of one part of a log line, as Twitch hands them in pieces
+QJsonArray fragmentsOf(const QJsonObject &node, const char *field)
+{
+    const auto part = node.value(field).toObject();
+    auto fragments = part.value("localizedStringFragments").toArray();
+    if (fragments.isEmpty())
+    {
+        fragments = part.value("fragments").toArray();
+    }
+    return fragments;
+}
+
+QString wordOf(const QJsonObject &token)
+{
+    for (const auto *key : {"text", "localizedText", "displayName", "login"})
+    {
+        const auto word = token.value(key).toString();
+        if (!word.isEmpty())
+        {
+            return word;
+        }
+    }
+    return {};
+}
+
+QString textOf(const QJsonArray &fragments)
+{
+    QString text;
+    for (const auto &value : fragments)
+    {
+        const auto fragment = value.toObject();
+        auto word = wordOf(fragment.value("token").toObject());
+        if (word.isEmpty())
+        {
+            word = fragment.value("text").toString();
+        }
+        text += word;
+    }
+    return text.simplified();
+}
+
+/// The people named in a part, in order
+QStringList peopleIn(const QJsonArray &fragments)
+{
+    QStringList people;
+    for (const auto &value : fragments)
+    {
+        const auto token = value.toObject().value("token").toObject();
+        const auto login = token.value("login").toString();
+        const auto name = token.value("displayName").toString();
+        if (!login.isEmpty() || !name.isEmpty() ||
+            token.value("__typename").toString() == "User")
+        {
+            const auto who = name.isEmpty() ? (login.isEmpty() ? wordOf(token)
+                                                               : login)
+                                            : name;
+            if (!who.isEmpty())
+            {
+                people.push_back(who);
+            }
+        }
+    }
+    return people;
+}
+
+QString kindOf(const QString &category, const QString &icon,
+               const QString &text)
+{
+    const auto cat = category.toUpper();
+    const auto ico = icon.toUpper();
+    const auto lower = text.toLower();
+    if (ico == "BAN" || ico == "UNBAN" || cat.contains("BANS_AND_UNBANS"))
+    {
+        return ico == "UNBAN" || lower.contains("unban")
+                   ? QStringLiteral("unban")
+                   : QStringLiteral("ban");
+    }
+    if (ico == "TIMEOUT" || ico == "UNTIMEOUT" ||
+        cat.contains("TIMEOUTS_AND_UNTIMEOUTS"))
+    {
+        return ico == "UNTIMEOUT" || lower.contains("untimeout") ||
+                       lower.contains("timeout removed")
+                   ? QStringLiteral("untimeout")
+                   : QStringLiteral("timeout");
+    }
+    if (cat.contains("DELETE") || ico.contains("DELETE") ||
+        lower.contains("deleted"))
+    {
+        return QStringLiteral("delete");
+    }
+    return QStringLiteral("other");
+}
+
+}  // namespace
+
+void modActions(const QString &channelId, const QString &cursor,
+                std::function<void(std::vector<ModAction>, QString next)>
+                    onPage,
+                Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    gqlRequest(persisted("ModActionsList",
+                         "f09041ba19fdd3d0ceb6e9b9163d5d903eddd625e1b156e8af6d"
+                         "eb207ed3e77e",
+                         {{"channelID", channelId},
+                          {"after", cursor.isEmpty() ? QJsonValue()
+                                                     : QJsonValue(cursor)}}),
+               true)
+        .onSuccess([onPage, onError](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onError(explain(error));
+                return;
+            }
+            const auto logs = answer.value("data")
+                                  .toObject()
+                                  .value("channel")
+                                  .toObject()
+                                  .value("moderationActionLogs")
+                                  .toObject();
+            if (logs.isEmpty())
+            {
+                onError("Twitch gibt das Mod-Log dieses Kanals nicht heraus - "
+                        "bist du hier Mod?");
+                return;
+            }
+            std::vector<ModAction> actions;
+            QString next;
+            for (const auto &value : logs.value("edges").toArray())
+            {
+                const auto edge = value.toObject();
+                const auto node = edge.value("node").toObject();
+                const auto content = fragmentsOf(node, "content");
+                const auto title = fragmentsOf(node, "title");
+                ModAction action{
+                    .id = node.value("id").toString(),
+                    .time = QDateTime::fromString(
+                        node.value("createdAt").toString(), Qt::ISODateWithMs),
+                    .text = textOf(content),
+                };
+                if (action.text.isEmpty())
+                {
+                    action.text = textOf(fragmentsOf(node, "contentBody"));
+                }
+                if (action.text.isEmpty())
+                {
+                    action.text = textOf(title);
+                }
+                action.kind = kindOf(node.value("filterCategoryID").toString(),
+                                     node.value("icon").toString(),
+                                     action.text);
+                // Whom it was about stands in the title, who did it in the
+                // line after "by" - or as the one the entry belongs to
+                const auto targets = peopleIn(title);
+                action.target = targets.value(0);
+                for (const auto &who : peopleIn(content))
+                {
+                    if (who.compare(action.target, Qt::CaseInsensitive) != 0)
+                    {
+                        action.moderator = who;
+                        break;
+                    }
+                }
+                if (action.moderator.isEmpty())
+                {
+                    const auto user = node.value("user").toObject();
+                    const auto name = user.value("displayName").toString(
+                        user.value("login").toString());
+                    if (name.compare(action.target, Qt::CaseInsensitive) != 0)
+                    {
+                        action.moderator = name;
+                    }
+                }
+                next = edge.value("cursor").toString();
+                actions.push_back(std::move(action));
+            }
+            const bool more = logs.value("pageInfo")
+                                  .toObject()
+                                  .value("hasNextPage")
+                                  .toBool(!next.isEmpty());
+            onPage(std::move(actions), more ? next : QString());
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
 }  // namespace chatterino::modgql

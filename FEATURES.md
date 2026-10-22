@@ -546,8 +546,27 @@ account, kept in the keychain only.
   the person for its moderators, deleted messages greyed out with who
   deleted them - and **Mod-Kommentare**, the notes moderators left about
   them, with a line to leave one
-- The broadcaster makes someone an **editor**, or takes it back, with the
-  **Editor** button on their user card, beside mod and VIP
+- The broadcaster makes someone an **editor** or **lead mod**, or takes it
+  back, from **Mehr …** on their user card, beside mod and VIP
+- **Moderator tools** beyond Twitch's own commands, in windows laid out
+  like the points window and sized and placed the same way:
+  - `/crossban <user> [reason]` and `/crossunban <user>` - or **Mehr …** on
+    a user card - ban or unban someone in many of the channels you
+    moderate at once; the channels come from Twitch, the current one is
+    ticked, and each one says whether it worked
+  - `/unbanrequests` - or the split's menu - the channel's **unban
+    requests**: open, accepted and turned down, what the person wrote, and
+    **Entbannen** or **Ablehnen** with a note for them
+  - `/modlogs [range]` - or the split's menu - the **mod log**: what the
+    moderators did over an hour, a day, a week or a month, counted by kind
+    and by moderator, narrowed by kind and searched, copied or saved as
+    text or JSON
+  - `/namehistory <user>` and a line **Früher:** on the user card - the
+    names an account went by, from logs.zonian.dev
+  - `/raidsend` lets the raid set up go now; `/leadmod`, `/unleadmod`,
+    `/editor` and `/uneditor` give and take the roles, also from **Mehr …**
+    on the user card
+  - Moderator comments on a user card can be **deleted** again
 - **GIFs** that Tier 2 and 3 subs send through Twitch's GIF picker show
   as the moving GIF below the name instead of their title in brackets -
   this needs no login, and the height is set on the Twitch-Extras page.

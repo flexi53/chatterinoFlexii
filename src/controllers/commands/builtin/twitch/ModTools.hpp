@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: 2026 Contributors to Chatterino <https://chatterino.com>
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+#include <QString>
+
+namespace chatterino {
+
+struct CommandContext;
+
+}  // namespace chatterino
+
+/// ChattiFlexii: the moderator tools beyond Twitch's own chat commands
+namespace chatterino::commands {
+
+/// /namehistory <user> - the names the account went by
+QString nameHistory(const CommandContext &ctx);
+/// /crossban <user> [reason] and /crossunban <user> - in many channels
+QString crossBan(const CommandContext &ctx);
+QString crossUnban(const CommandContext &ctx);
+/// /unbanrequests - the channel's unban requests
+QString unbanRequests(const CommandContext &ctx);
+/// /modlogs [range] - what the moderators did, e.g. /modlogs 7d
+QString modLogs(const CommandContext &ctx);
+/// /raidsend - the raid set up goes now
+QString raidSend(const CommandContext &ctx);
+/// /leadmod, /unleadmod, /editor, /uneditor <user> - roles the broadcaster
+/// gives
+QString leadMod(const CommandContext &ctx);
+QString unleadMod(const CommandContext &ctx);
+QString editor(const CommandContext &ctx);
+QString uneditor(const CommandContext &ctx);
+
+}  // namespace chatterino::commands

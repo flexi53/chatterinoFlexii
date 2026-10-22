@@ -24,6 +24,7 @@
 #include "providers/pronouns/Pronouns.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/api/ModGql.hpp"
+#include "providers/twitch/NameHistory.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
@@ -649,6 +650,8 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
                 .assign(&this->ui_.createdDateLabel);
             vbox.emplace<Label>("").assign(&this->ui_.followageLabel);
             vbox.emplace<Label>("").assign(&this->ui_.subageLabel);
+            vbox.emplace<Label>("").assign(&this->ui_.formerNamesLabel);
+            this->ui_.formerNamesLabel->setVisible(false);
             // Where they moderate, as the WhoseTheMod plugin knows it
             vbox.emplace<ModChannelsRow>().assign(&this->ui_.modChannels);
         }
@@ -683,12 +686,12 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
         seventv->setVisible(false);
         // ChattiFlexii: the role Twitch offers only on its dashboard, beside
         // the mod and VIP buttons it belongs with - Twitch-Extras
-        auto editor = user.emplace<LabelButton>("Editor", this)
+        auto editor = user.emplace<LabelButton>("Mehr …", this)
                           .assign(&this->ui_.editorRole);
         editor->setToolTip(
-            "Zum Editor des Kanals machen oder das wieder wegnehmen. Geht "
-            "über die Anmeldung unter Einstellungen → Twitch-Extras, mit dem "
-            "Account des Streamers.");
+            "Crossban - in vielen deiner Kanäle auf einmal bannen - und als "
+            "Streamer Lead-Mod und Editor geben oder nehmen. Die Rollen "
+            "gehen über die Anmeldung unter Einstellungen → Twitch-Extras.");
         editor->setVisible(false);
         auto mod = user.emplace<PixmapButton>(this);
         mod->setPixmap(getResources().buttons.mod);
@@ -732,29 +735,70 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
             const auto channel = this->underlyingChannel_;
             const auto channelId = twitchChannel->roomId();
             const auto login = this->userName_;
-            const auto report = [channel](const QString &done) {
+            const auto userId = this->userId_;
+            const auto report = [channel](const QString &done,
+                                          const QString &what) {
                 return std::make_pair(
                     modgql::Done([channel, done] {
                         channel->addSystemMessage(done);
                     }),
-                    modgql::Failed([channel](const QString &error) {
-                        channel->addSystemMessage(
-                            u"Editor-Rolle: "_s + error);
+                    modgql::Failed([channel, what](const QString &error) {
+                        channel->addSystemMessage(what + u": "_s + error);
                     }));
+            };
+            const auto run = [channel](const QString &command) {
+                const auto text = getApp()->getCommands()->execCommand(
+                    command, channel, false);
+                if (!text.isEmpty())
+                {
+                    channel->sendMessage(text);
+                }
             };
 
             QMenu menu(this);
-            menu.addAction(u"%1 zum Editor machen"_s.arg(login), [=] {
-                auto [done, failed] =
-                    report(u"%1 ist jetzt Editor."_s.arg(login));
-                modgql::addEditor(channelId, login, done, failed);
-            });
-            menu.addAction(u"%1 als Editor entfernen"_s.arg(login), [=] {
-                auto [done, failed] =
-                    report(u"%1 ist kein Editor mehr."_s.arg(login));
-                modgql::removeEditor(channelId, login, done, failed);
-            });
-            menu.exec(QCursor::pos());
+            if (twitchChannel->hasModRights())
+            {
+                menu.addAction(u"%1 in mehreren Kanälen bannen …"_s.arg(login),
+                               [run, login] {
+                                   run(u"/crossban "_s + login);
+                               });
+                menu.addAction(
+                    u"%1 in mehreren Kanälen entbannen …"_s.arg(login),
+                    [run, login] {
+                        run(u"/crossunban "_s + login);
+                    });
+            }
+            if (twitchChannel->isBroadcaster() &&
+                modgql::currentLogin().has_value())
+            {
+                menu.addSeparator();
+                menu.addAction(u"%1 zum Lead-Mod machen"_s.arg(login), [=] {
+                    auto [done, failed] =
+                        report(u"%1 ist jetzt Lead-Mod."_s.arg(login),
+                               u"Lead-Mod"_s);
+                    modgql::assignLeadMod(channelId, userId, done, failed);
+                });
+                menu.addAction(u"%1 als Lead-Mod entfernen"_s.arg(login), [=] {
+                    auto [done, failed] =
+                        report(u"%1 ist kein Lead-Mod mehr."_s.arg(login),
+                               u"Lead-Mod"_s);
+                    modgql::unassignLeadMod(channelId, userId, done, failed);
+                });
+                menu.addAction(u"%1 zum Editor machen"_s.arg(login), [=] {
+                    auto [done, failed] = report(
+                        u"%1 ist jetzt Editor."_s.arg(login), u"Editor"_s);
+                    modgql::addEditor(channelId, login, done, failed);
+                });
+                menu.addAction(u"%1 als Editor entfernen"_s.arg(login), [=] {
+                    auto [done, failed] = report(
+                        u"%1 ist kein Editor mehr."_s.arg(login), u"Editor"_s);
+                    modgql::removeEditor(channelId, login, done, failed);
+                });
+            }
+            if (!menu.isEmpty())
+            {
+                menu.exec(QCursor::pos());
+            }
         });
 
         QObject::connect(mod.getElement(), &Button::leftClicked, [this] {
@@ -809,9 +853,14 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
             unmod->setVisible(visibilityModButtons);
             vip->setVisible(visibilityModButtons);
             unvip->setVisible(visibilityModButtons);
-            // Only with the Twitch app login, which is what it goes through
-            editor->setVisible(visibilityModButtons &&
-                               modgql::currentLogin().has_value());
+            // For moderators the crossban, for the broadcaster with the
+            // Twitch app login the roles as well
+            const bool isMyself =
+                QString::compare(
+                    getApp()->getAccounts()->twitch.getCurrent()->getUserName(),
+                    this->userName_, Qt::CaseInsensitive) == 0;
+            editor->setVisible(twitchChannel != nullptr && !isMyself &&
+                               twitchChannel->hasModRights());
         });
     }
 
@@ -1007,6 +1056,48 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
             add->setCursor(Qt::PointingHandCursor);
             add->setStyleSheet(uistyle::quietButtonStyle());
             row->addWidget(add);
+            this->ui_.commentDelete = new QPushButton("Löschen …");
+            this->ui_.commentDelete->setCursor(Qt::PointingHandCursor);
+            this->ui_.commentDelete->setStyleSheet(
+                uistyle::quietButtonStyle());
+            this->ui_.commentDelete->setToolTip(
+                "Einen Kommentar zu der Person wieder entfernen");
+            row->addWidget(this->ui_.commentDelete);
+            QObject::connect(
+                this->ui_.commentDelete, &QPushButton::clicked, this, [this] {
+                    auto *twitchChannel = dynamic_cast<TwitchChannel *>(
+                        this->underlyingChannel_.get());
+                    if (twitchChannel == nullptr || this->modComments_.empty())
+                    {
+                        return;
+                    }
+                    const auto channelId = twitchChannel->roomId();
+                    QMenu menu(this);
+                    for (const auto &[id, label] : this->modComments_)
+                    {
+                        menu.addAction(label, [this, channelId, id] {
+                            std::weak_ptr<bool> hack = this->lifetimeHack_;
+                            modgql::deleteModComment(
+                                channelId, id,
+                                [this, hack] {
+                                    if (hack.lock())
+                                    {
+                                        this->showHistory(
+                                            HistoryMode::Comments);
+                                    }
+                                },
+                                [this, hack](const QString &error) {
+                                    if (hack.lock())
+                                    {
+                                        this->underlyingChannel_
+                                            ->addSystemMessage(
+                                                u"Mod-Kommentar: "_s + error);
+                                    }
+                                });
+                        });
+                    }
+                    menu.exec(QCursor::pos());
+                });
             const auto submit = [this] {
                 auto *twitchChannel = dynamic_cast<TwitchChannel *>(
                     this->underlyingChannel_.get());
@@ -1480,12 +1571,22 @@ void UserInfoPopup::showHistory(HistoryMode mode)
                 return;
             }
             std::vector<MessagePtr> messages;
+            this->modComments_.clear();
             for (const auto &comment : found)
             {
                 messages.push_back(historyLine(
                     comment.time, comment.authorDisplayName,
                     comment.authorColor, comment.text, false, {}));
+                auto excerpt = comment.text.simplified();
+                if (excerpt.size() > 50)
+                {
+                    excerpt = excerpt.left(50) + u" …"_s;
+                }
+                this->modComments_.emplace_back(
+                    comment.id,
+                    u"%1: %2"_s.arg(comment.authorDisplayName, excerpt));
             }
+            this->ui_.commentDelete->setEnabled(!this->modComments_.empty());
             this->showOwnMessages(
                 messages, u"Noch kein Mod hat etwas zu der Person notiert."_s);
         },
@@ -1602,6 +1703,24 @@ void UserInfoPopup::updateUserData()
         this->ui_.createdDateLabel->setMouseTracking(true);
         this->ui_.userIDLabel->setText(TEXT_USER_ID % user.id);
         this->ui_.userIDLabel->setProperty("copy-text", user.id);
+
+        // ChattiFlexii: the names they went by, from logs.zonian.dev
+        namehistory::fetch(
+            user.id, this,
+            [this, hack, login = user.login](
+                const std::vector<namehistory::Name> &names) {
+                if (!hack.lock())
+                {
+                    return;
+                }
+                const auto former = namehistory::formerNames(names, login);
+                this->ui_.formerNamesLabel->setText(u"Früher: "_s + former);
+                this->ui_.formerNamesLabel->setToolTip(
+                    u"Frühere Namen des Accounts, wie logs.zonian.dev sie in "
+                    u"den Chats gesehen hat"_s);
+                this->ui_.formerNamesLabel->setVisible(!former.isEmpty());
+            },
+            [](const QString &) {});
 
         if (getApp()->getStreamerMode()->isEnabled() &&
             getSettings()->streamerModeHideUsercardAvatars)

@@ -184,6 +184,31 @@ void removeEditor(const QString &channelId, const QString &targetLogin,
 
 /// What @a senderId wrote in the channel with the id @a channelId, as Twitch
 /// keeps it for its moderators - deleted messages included. Oldest first.
+/// Lead moderator, the role between mod and broadcaster - by user id
+void assignLeadMod(const QString &channelId, const QString &targetId,
+                   Done onDone, Failed onError);
+void unassignLeadMod(const QString &channelId, const QString &targetId,
+                     Done onDone, Failed onError);
+
+/// One line of the channel's moderation log, as Twitch's mod view lists it
+struct ModAction {
+    QString id;
+    QDateTime time;
+    /// What happened, as Twitch writes it - "x banned y" and the like
+    QString text;
+    /// "ban", "timeout", "unban", "untimeout", "delete" or "other"
+    QString kind;
+    QString moderator;
+    QString target;
+};
+
+/// One page of the moderation log, newest first. @a cursor is empty for
+/// the first; the page hands back the next one, empty at the end.
+void modActions(const QString &channelId, const QString &cursor,
+                std::function<void(std::vector<ModAction>, QString next)>
+                    onPage,
+                Failed onError);
+
 void modLogMessages(const QString &channelId, const QString &senderId,
                     std::function<void(std::vector<ModLogMessage>)> onMessages,
                     Failed onError);
@@ -192,6 +217,8 @@ void modComments(const QString &channelId, const QString &targetId,
                  std::function<void(std::vector<ModComment>)> onComments,
                  Failed onError);
 /// Leaves a note about @a targetId the channel's other moderators see
+void deleteModComment(const QString &channelId, const QString &commentId,
+                      Done onDone, Failed onError);
 void addModComment(const QString &channelId, const QString &targetId,
                    const QString &text, Done onDone, Failed onError);
 

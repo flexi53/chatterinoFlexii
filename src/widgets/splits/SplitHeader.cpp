@@ -1038,6 +1038,19 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                 "Show chatter list",
                 h->getDisplaySequence(HotkeyCategory::Split, "openViewerList"),
                 this->split_, &Split::openChatterList);
+            // ChattiFlexii: the moderator windows, as /unbanrequests and
+            // /modlogs open them
+            for (const auto &[text, command] :
+                 {std::pair{"Entbannungsanträge …", "/unbanrequests"},
+                  std::pair{"Mod-Log …", "/modlogs"}})
+            {
+                moreMenu->addAction(
+                    QString::fromUtf8(text), this->split_,
+                    [this, command = QString::fromUtf8(command)] {
+                        getApp()->getCommands()->execCommand(
+                            command, this->split_->getChannel(), false);
+                    });
+            }
         }
 
         moreMenu->addAction("Subscribe",

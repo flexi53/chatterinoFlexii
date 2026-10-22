@@ -320,6 +320,10 @@ public:
     IntSetting chatGifHeight = {"/twitchExtras/gifs/height", 112};
     /// The GIFs marked as favourites in the picker, GIPHY ids, newest first
     QStringSetting favoriteGifs = {"/twitchExtras/gifs/favorites", ""};
+    /// ChattiFlexii: where the moderator windows (crossban, unban requests,
+    /// mod log) were last moved and how big they were made, by name, as
+    /// JSON - only what was changed by hand
+    QStringSetting modWindowPlaces = {"/twitchExtras/modWindowPlaces", ""};
     /// The size and place the GIF window was last given by hand, as with
     /// the points window
     IntSetting gifWindowWidth = {"/twitchExtras/gifs/windowWidth", 0};

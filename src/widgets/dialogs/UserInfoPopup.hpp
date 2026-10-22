@@ -135,6 +135,8 @@ private:
         Label *userIDLabel = nullptr;
         Label *followageLabel = nullptr;
         Label *subageLabel = nullptr;
+        /// ChattiFlexii: the names they went by before, if any
+        Label *formerNamesLabel = nullptr;
         ModChannelsRow *modChannels = nullptr;
 
         LiveIndicator *liveIndicator = nullptr;
@@ -153,17 +155,22 @@ private:
         QPushButton *historyComments = nullptr;
         QWidget *commentRow = nullptr;
         QLineEdit *commentField = nullptr;
+        QPushButton *commentDelete = nullptr;
 
         LabelButton *usercardLabel = nullptr;
         /// ChattiFlexii: their own chat as a tab, and their 7TV page
         LabelButton *theirChat = nullptr;
         LabelButton *seventvPage = nullptr;
-        /// ChattiFlexii: editor or not, for the broadcaster - Twitch-Extras
+        /// ChattiFlexii: a menu of what moderators and the broadcaster can
+        /// do beyond the buttons - crossban, lead mod, editor
         LabelButton *editorRole = nullptr;
         LabelButton *switchAvatars = nullptr;
 
         TimeoutWidget *timeoutWidget = nullptr;
     } ui_;
+
+    /// ChattiFlexii: the moderator comments as last loaded, to delete one
+    std::vector<std::pair<QString, QString>> modComments_;
 
     QMovie *seventvAvatar_ = nullptr;
     bool isTwitchAvatarShown_ = true;

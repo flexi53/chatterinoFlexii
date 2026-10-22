@@ -26,6 +26,7 @@
 #include "controllers/commands/builtin/twitch/Pin.hpp"
 #include "controllers/commands/builtin/twitch/Poll.hpp"
 #include "controllers/commands/builtin/twitch/Prediction.hpp"
+#include "controllers/commands/builtin/twitch/ModTools.hpp"
 #include "controllers/commands/builtin/twitch/Raid.hpp"
 #include "controllers/commands/builtin/twitch/RemoveModerator.hpp"
 #include "controllers/commands/builtin/twitch/RemoveVIP.hpp"
@@ -434,6 +435,18 @@ CommandController::CommandController(const Paths &paths)
     this->registerCommand("/raid", &commands::startRaid);
 
     this->registerCommand("/unraid", &commands::cancelRaid);
+
+    // ChattiFlexii: moderator tools beyond Twitch's own commands
+    this->registerCommand("/raidsend", &commands::raidSend);
+    this->registerCommand("/namehistory", &commands::nameHistory);
+    this->registerCommand("/crossban", &commands::crossBan);
+    this->registerCommand("/crossunban", &commands::crossUnban);
+    this->registerCommand("/unbanrequests", &commands::unbanRequests);
+    this->registerCommand("/modlogs", &commands::modLogs);
+    this->registerCommand("/leadmod", &commands::leadMod);
+    this->registerCommand("/unleadmod", &commands::unleadMod);
+    this->registerCommand("/editor", &commands::editor);
+    this->registerCommand("/uneditor", &commands::uneditor);
 
     this->registerCommand("/emoteonly", &commands::emoteOnly);
     this->registerCommand("/emoteonlyoff", &commands::emoteOnlyOff);
