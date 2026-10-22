@@ -567,6 +567,13 @@ account, kept in the keychain only.
     `/editor` and `/uneditor` give and take the roles, also from **Mehr …**
     on the user card
   - Moderator comments on a user card can be **deleted** again
+  - **AutoMod** shows what it holds back as a banner on the chat, one
+    message at a time: who wrote it, why it was held, how long ago, and
+    their last messages in the chat - with **Erlauben**, **Ablehnen**,
+    **+ Timeout** (10 minutes) and **+ Bann**, keys for each (Cmd+Alt+A,
+    D, T, B, and S to skip) and a filter for blocked terms, AutoMod's own
+    and its levels. It can be switched off under Appearance -> Splits ->
+    Banner
 - **GIFs** that Tier 2 and 3 subs send through Twitch's GIF picker show
   as the moving GIF below the name instead of their title in brackets -
   this needs no login, and the height is set on the Twitch-Extras page.

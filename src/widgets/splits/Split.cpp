@@ -40,6 +40,7 @@
 #include "widgets/splits/DraggedSplit.hpp"
 #include "widgets/splits/PinnedMessageWidget.hpp"
 #include "widgets/splits/HypeTrainBannerWidget.hpp"
+#include "widgets/splits/AutoModBannerWidget.hpp"
 #include "widgets/splits/RaidBannerWidget.hpp"
 #include "widgets/splits/VoteBannerWidget.hpp"
 #include "widgets/splits/SplitContainer.hpp"
@@ -142,6 +143,7 @@ Split::Split(QWidget *parent)
     , voteBanner_(new VoteBannerWidget(this))
     , hypeBanner_(new HypeTrainBannerWidget(this))
     , raidBanner_(new RaidBannerWidget(this))
+    , autoModBanner_(new AutoModBannerWidget(this))
     , view_(new ChannelView(this, this, ChannelView::Context::None,
                             getSettings()->scrollbackSplitLimit))
     , input_(new SplitInput(this))
@@ -171,6 +173,7 @@ Split::Split(QWidget *parent)
     banners->addWidget(this->voteBanner_);
     banners->addWidget(this->hypeBanner_);
     banners->addWidget(this->raidBanner_);
+    banners->addWidget(this->autoModBanner_);
     banners->addStretch(1);
     this->bannerBox_ = banners;
     // The room on the right follows the scrollbar coming and going
@@ -183,6 +186,7 @@ Split::Split(QWidget *parent)
         this->voteBanner_->update();
         this->hypeBanner_->update();
         this->raidBanner_->update();
+        this->autoModBanner_->update();
     };
     this->signalHolder_.managedConnect(this->focused, repaintBanners);
     this->signalHolder_.managedConnect(this->focusLost, repaintBanners);
@@ -203,6 +207,12 @@ Split::Split(QWidget *parent)
                                        [this] {
                                            this->layoutBanners();
                                        });
+    this->signalHolder_.managedConnect(
+        this->autoModBanner_->visibilityChanged, [this] {
+            this->layoutBanners();
+        });
+    // Its keys work while typing in this split
+    this->autoModBanner_->attachShortcuts(this);
 
     this->input_->ui_.textEdit->installEventFilter(parent);
 
@@ -1021,6 +1031,7 @@ void Split::setChannel(IndirectChannel newChannel)
         this->voteBanner_->setChannel(tc);
         this->hypeBanner_->setChannel(tc);
         this->raidBanner_->setChannel(tc);
+        this->autoModBanner_->setChannel(tc);
     }
     else if (kc != nullptr)
     {
@@ -1043,6 +1054,7 @@ void Split::setChannel(IndirectChannel newChannel)
         this->voteBanner_->setChannel(nullptr);
         this->hypeBanner_->setChannel(nullptr);
         this->raidBanner_->setChannel(nullptr);
+        this->autoModBanner_->setChannel(nullptr);
     }
     else
     {
@@ -1050,6 +1062,7 @@ void Split::setChannel(IndirectChannel newChannel)
         this->voteBanner_->setChannel(nullptr);
         this->hypeBanner_->setChannel(nullptr);
         this->raidBanner_->setChannel(nullptr);
+        this->autoModBanner_->setChannel(nullptr);
     }
 
     this->indirectChannelChangedConnection_ =
@@ -1285,7 +1298,7 @@ void Split::layoutBanners()
 
     for (auto *banner : std::initializer_list<QWidget *>{
              this->pinnedBanner_, this->voteBanner_, this->hypeBanner_,
-             this->raidBanner_})
+             this->raidBanner_, this->autoModBanner_})
     {
         banner->raise();
     }

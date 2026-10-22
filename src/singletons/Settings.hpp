@@ -345,6 +345,13 @@ public:
     /// ChattiFlexii, Aussehen -> Splits: the banner for a raid the channel
     /// is setting up
     BoolSetting showRaidBanner = {"/appearance/banners/showRaid", true};
+    /// ChattiFlexii: the messages AutoMod holds back, one at a time with
+    /// the person's last messages, for moderators to decide on - and which
+    /// of them: 0 all, 1 only blocked terms, 2 only AutoMod's own; and from
+    /// which of AutoMod's levels up
+    BoolSetting showAutoModBanner = {"/appearance/banners/showAutoMod", true};
+    IntSetting autoModBannerKind = {"/appearance/banners/autoModKind", 0};
+    IntSetting autoModBannerMinLevel = {"/appearance/banners/autoModLevel", 0};
     /// ChattiFlexii, Aussehen -> Splits: the banner for the hype train
     BoolSetting showHypeTrainBanner = {"/appearance/banners/showHypeTrain",
                                        true};

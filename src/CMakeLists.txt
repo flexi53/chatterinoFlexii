@@ -1110,6 +1110,8 @@ set(SOURCE_FILES
         widgets/splits/InputHighlighter.hpp
         widgets/splits/HypeTrainBannerWidget.cpp
         widgets/splits/HypeTrainBannerWidget.hpp
+        widgets/splits/AutoModBannerWidget.cpp
+        widgets/splits/AutoModBannerWidget.hpp
         widgets/splits/RaidBannerWidget.cpp
         widgets/splits/RaidBannerWidget.hpp
         widgets/splits/SendWaitBar.cpp

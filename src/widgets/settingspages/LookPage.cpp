@@ -760,6 +760,14 @@ void LookPage::buildSplitsTab(GeneralPageView &layout)
                      "„Jetzt“ und „Abbrechen“.")
         ->addKeywords({"raid", "banner"})
         ->addTo(layout);
+    SettingWidget::checkbox("AutoMod zeigen", s.showAutoModBanner)
+        ->setTooltip("Zeigt Mods, was AutoMod zurückhält - eine Nachricht nach "
+                     "der anderen, mit dem Grund und den letzten Nachrichten "
+                     "der Person -, zum Erlauben, Ablehnen, oder Ablehnen mit "
+                     "Timeout oder Bann. Welche, stellst du im Banner unter "
+                     "„Filter“ ein; die Tasten stehen an den Knöpfen.")
+        ->addKeywords({"automod", "zurückgehalten", "banner"})
+        ->addTo(layout);
     SettingWidget::checkbox("Rahmen um die Banner", s.bannerBorder)
         ->setTooltip("Eine dünne Linie um jede Karte. Trägt die Karte die "
                      "Farbe der Titelleiste - und ist die bei dir "
@@ -786,6 +794,8 @@ void LookPage::buildSplitsTab(GeneralPageView &layout)
                               s.showHypeTrainBanner.getDefaultValue());
                           s.showRaidBanner.setValue(
                               s.showRaidBanner.getDefaultValue());
+                          s.showAutoModBanner.setValue(
+                              s.showAutoModBanner.getDefaultValue());
                           s.bannerBorder.setValue(
                               s.bannerBorder.getDefaultValue());
                           s.bannerBorderColor.setValue(

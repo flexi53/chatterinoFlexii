@@ -491,6 +491,30 @@ public:
     /// Fires whenever that raid changes
     pajlada::Signals::NoArgSignal raidChanged;
 
+    /// ChattiFlexii: a message AutoMod is holding back for a moderator to
+    /// decide on, as the AutoMod banner shows it
+    struct HeldMessage {
+        QString id;
+        QString userId;
+        QString userLogin;
+        QString userName;
+        QString text;
+        /// What AutoMod saw in it, in words - "Aggression, Stufe 2" or the
+        /// blocked term
+        QString reason;
+        /// AutoMod's category, empty for a blocked term
+        QString category;
+        int level = 0;
+        bool blockedTerm = false;
+        QDateTime heldAt;
+    };
+    /// What is still waiting, oldest first
+    const std::vector<HeldMessage> &heldMessages() const;
+    void addHeldMessage(HeldMessage message);
+    /// Decided on - here or by someone else
+    void removeHeldMessage(const QString &id);
+    pajlada::Signals::NoArgSignal heldMessagesChanged;
+
 private:
     struct NameOptions {
         // displayName is the non-CJK-display name for this user
@@ -696,6 +720,7 @@ private:
     std::optional<PubSubPrediction> prediction_;
     std::optional<PubSubHypeTrain> hypeTrain_;
     std::optional<PubSubRaid> raid_;
+    std::vector<HeldMessage> heldMessages_;
     /// Incremented before each getPinnedChatMessage request so that stale
     /// responses from earlier requests are discarded.
     uint64_t pinnedMessageRequestId_ = 0;

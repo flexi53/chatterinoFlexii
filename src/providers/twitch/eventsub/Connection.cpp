@@ -301,6 +301,47 @@ void Connection::onChannelModerate(
         payload.event.action);
 }
 
+namespace {
+
+/// ChattiFlexii: AutoMod's categories, as the AutoMod banner names them
+QString automodCategoryName(const QString &category)
+{
+    const auto key = category.toLower();
+    if (key.contains("aggress"))
+    {
+        return QStringLiteral("Aggression");
+    }
+    if (key.contains("bully"))
+    {
+        return QStringLiteral("Mobbing");
+    }
+    if (key.contains("disab"))
+    {
+        return QStringLiteral("Behinderung");
+    }
+    if (key.contains("sexual") || key.contains("sex_"))
+    {
+        return QStringLiteral("Sexuelles");
+    }
+    if (key.contains("misogyny") || key.contains("gender"))
+    {
+        return QStringLiteral("Frauenfeindlich");
+    }
+    if (key.contains("race") || key.contains("religion") ||
+        key.contains("ethnic") || key.contains("identity") ||
+        key.contains("discrim"))
+    {
+        return QStringLiteral("Diskriminierung");
+    }
+    if (key.contains("swear") || key.contains("profan"))
+    {
+        return QStringLiteral("Vulgär");
+    }
+    return category.isEmpty() ? QStringLiteral("AutoMod") : category;
+}
+
+}  // namespace
+
 void Connection::onAutomodMessageHold(
     const lib::messages::Metadata &metadata,
     const lib::payload::automod_message_hold::v2::Payload &payload)
@@ -325,7 +366,47 @@ void Connection::onAutomodMessageHold(
     auto messageText = payload.event.message.text.qt();
     auto userLogin = payload.event.userLogin.qt();
 
-    runInGuiThread([channel, messageText, userLogin, header, body] {
+    // ChattiFlexii: kept for the AutoMod banner, with what AutoMod saw
+    TwitchChannel::HeldMessage held{
+        .id = payload.event.messageID.qt(),
+        .userId = payload.event.userID.qt(),
+        .userLogin = userLogin,
+        .userName = payload.event.userName.qt(),
+        .text = messageText,
+        .heldAt = time,
+    };
+    std::visit(
+        [&held](const auto &reason) {
+            using Reason = std::decay_t<decltype(reason)>;
+            if constexpr (std::is_same_v<Reason, lib::automod::AutomodReason>)
+            {
+                held.category = reason.category.qt();
+                held.level = reason.level;
+                held.reason = automodCategoryName(held.category) +
+                              QStringLiteral(", Stufe %1").arg(reason.level);
+            }
+            else
+            {
+                held.blockedTerm = true;
+                QStringList terms;
+                for (const auto &term : reason.termsFound)
+                {
+                    terms.push_back(codepointSlice(held.text,
+                                                   term.boundary.startPos,
+                                                   term.boundary.endPos + 1)
+                                        .toString());
+                }
+                held.reason =
+                    terms.isEmpty()
+                        ? QStringLiteral("Blockierter Begriff")
+                        : QStringLiteral("Blockierter Begriff: „%1“")
+                              .arg(terms.join(QStringLiteral("“, „")));
+            }
+        },
+        payload.event.reason);
+
+    runInGuiThread([channel, messageText, userLogin, header, body, held] {
+        channel->addHeldMessage(held);
         auto [highlighted, highlightResult] = getApp()->getHighlights()->check(
             {}, {}, userLogin, messageText, body->flags);
         if (highlighted)
@@ -377,8 +458,9 @@ void Connection::onAutomodMessageUpdate(
     // Gray out approve/deny button upon "ALLOWED" and "DENIED" statuses
     // They are versions of automod_message_(denied|approved) but for mods.
     auto id = "automod_" + payload.event.messageID.qt();
-    runInGuiThread([channel, id] {
+    runInGuiThread([channel, id, messageId = payload.event.messageID.qt()] {
         channel->disableMessage(id);
+        channel->removeHeldMessage(messageId);
     });
 }
 

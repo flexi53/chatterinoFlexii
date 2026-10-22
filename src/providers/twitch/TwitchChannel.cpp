@@ -2845,6 +2845,42 @@ const PubSubRaid *TwitchChannel::currentRaid() const
     return this->raid_ ? &*this->raid_ : nullptr;
 }
 
+const std::vector<TwitchChannel::HeldMessage> &TwitchChannel::heldMessages()
+    const
+{
+    return this->heldMessages_;
+}
+
+void TwitchChannel::addHeldMessage(HeldMessage message)
+{
+    // A busy channel can hold back a lot while no one looks; the oldest go
+    constexpr size_t MAX_HELD = 200;
+    if (std::ranges::any_of(this->heldMessages_, [&](const auto &held) {
+            return held.id == message.id;
+        }))
+    {
+        return;
+    }
+    this->heldMessages_.push_back(std::move(message));
+    if (this->heldMessages_.size() > MAX_HELD)
+    {
+        this->heldMessages_.erase(this->heldMessages_.begin());
+    }
+    this->heldMessagesChanged.invoke();
+}
+
+void TwitchChannel::removeHeldMessage(const QString &id)
+{
+    const auto removed = std::erase_if(this->heldMessages_,
+                                       [&](const auto &held) {
+                                           return held.id == id;
+                                       });
+    if (removed > 0)
+    {
+        this->heldMessagesChanged.invoke();
+    }
+}
+
 void TwitchChannel::takeRaid(const PubSubRaid &raid)
 {
     if (raid.kind == PubSubRaid::Kind::Other)
