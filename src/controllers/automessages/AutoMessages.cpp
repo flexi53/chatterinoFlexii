@@ -18,9 +18,11 @@
 #include <QJsonObject>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSet>
 #include <QTimer>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -263,6 +265,7 @@ std::vector<AutoMessages::Rule> AutoMessages::read(const QString &json)
         rule.pattern = o.value("pattern").toString();
         rule.text = o.value("text").toString();
         rule.variants = o.value("variants").toBool(false);
+        rule.similar = o.value("similar").toBool(true);
         // ChattiFlexii: a pattern the first way of building made from words
         // is turned back into them, so it is found the new way - a question
         // mark typed then no longer has to be in the message
@@ -317,6 +320,7 @@ QString AutoMessages::write(const std::vector<Rule> &rules)
         {
             object.insert("text", rule.text);
             object.insert("variants", rule.variants);
+            object.insert("similar", rule.similar);
         }
         array.append(object);
     }
@@ -341,13 +345,9 @@ std::optional<size_t> AutoMessages::pick(
         {
             continue;
         }
-        if (rule.kind == Kind::Chat)
+        if (rule.kind == Kind::Chat && !matches(rule, event.text))
         {
-            if (rule.pattern.isEmpty() || !compiled(rule.pattern).isValid() ||
-                !compiled(rule.pattern).match(event.text).hasMatch())
-            {
-                continue;
-            }
+            continue;
         }
         if ((rule.kind == Kind::Gift || rule.kind == Kind::Raid) &&
             event.count < rule.minCount)
@@ -477,6 +477,191 @@ QString AutoMessages::patternFromText(const QString &text, bool variants)
         return {};
     }
     return QStringLiteral("(?:%1)").arg(alternatives.join(u'|'));
+}
+
+namespace {
+
+/// Words that carry nothing of what is asked - left out of a sentence, so
+/// "wie lange streamst du heute" and "wie lange heute noch" come down to
+/// the same few words
+const QSet<QString> &fillers()
+{
+    static const QSet<QString> words{
+        // German
+        "du", "ich", "er", "sie", "es", "wir", "ihr", "man", "dich", "dir",
+        "mich", "mir", "uns", "euch", "ist", "bist", "bin", "sind", "seid",
+        "war", "warst", "hast", "hat", "habe", "haben", "wird", "wirst",
+        "kannst", "kann", "noch", "schon", "mal", "denn", "doch", "ja",
+        "nein", "und", "oder", "aber", "am", "an", "im", "in", "auf", "zu",
+        "zum", "zur", "vom", "von", "mit", "der", "die", "das", "den", "dem",
+        "des", "ein", "eine", "einen", "einem", "einer", "so", "auch", "nur",
+        "sag", "sagst", "sage", "sagt", "eigentlich", "gerade", "grad",
+        "digga", "bro", "hey", "hi", "yo", "bitte", "da", "hier", "jetzt",
+        "sch", "eig", "eigtl",
+        // English
+        "the", "a", "an", "is", "are", "you", "your", "to", "do", "does",
+        "i", "it", "of", "and", "or", "be", "will", "can", "today", "pls",
+        "please",
+    };
+    return words;
+}
+
+QString plain(QString word, bool variants);
+
+/// The fillers as the words of a message are compared: plain, see plain()
+bool isFiller(const QString &plainWord)
+{
+    static const QSet<QString> plainFillers = [] {
+        QSet<QString> all;
+        for (const auto &word : fillers())
+        {
+            all.insert(plain(word, false));
+        }
+        return all;
+    }();
+    return plainFillers.contains(plainWord);
+}
+
+/// One word made comparable: lower case, umlauts plain, a letter repeated
+/// counted once - and with @a variants digits and signs read as the
+/// letters they stand for
+QString plain(QString word, bool variants)
+{
+    word = word.toLower();
+    word.replace(u'ä', u'a').replace(u'ö', u'o').replace(u'ü', u'u');
+    word.replace(QStringLiteral("ß"), QStringLiteral("ss"));
+    if (variants)
+    {
+        static const std::pair<QChar, QChar> leet[] = {
+            {u'0', u'o'}, {u'1', u'i'}, {u'3', u'e'}, {u'4', u'a'},
+            {u'5', u's'}, {u'7', u't'}, {u'@', u'a'}, {u'$', u's'},
+        };
+        for (const auto &[from, to] : leet)
+        {
+            word.replace(from, to);
+        }
+    }
+    QString once;
+    for (const auto c : word)
+    {
+        if (once.isEmpty() || once.back() != c)
+        {
+            once += c;
+        }
+    }
+    return once;
+}
+
+QStringList wordsIn(const QString &text, bool variants)
+{
+    static const QRegularExpression notWord(
+        QStringLiteral(R"([^\p{L}\p{N}@$]+)"),
+        QRegularExpression::UseUnicodePropertiesOption);
+    QStringList words;
+    for (const auto &word : text.split(notWord, Qt::SkipEmptyParts))
+    {
+        words.append(plain(word, variants));
+    }
+    return words;
+}
+
+/// The stem of a word: what is left once a German or English ending is
+/// cut off - streamst, streamen and streams all come to stream
+QString stemOf(const QString &word)
+{
+    static const QStringList endings{"ern", "est", "ing", "en", "er", "es",
+                                     "em", "st", "ed", "e",  "t",  "n",
+                                     "s"};
+    if (word.size() < 5)
+    {
+        return word;
+    }
+    for (const auto &ending : endings)
+    {
+        if (word.endsWith(ending) && word.size() - ending.size() >= 4)
+        {
+            return word.left(word.size() - ending.size());
+        }
+    }
+    return word;
+}
+
+}  // namespace
+
+AutoMessages::Similar AutoMessages::similarOf(const QString &sentence,
+                                              bool variants)
+{
+    Similar similar;
+    for (const auto &word : wordsIn(sentence, variants))
+    {
+        if (isFiller(word))
+        {
+            continue;
+        }
+        const auto stem = stemOf(word);
+        if (!similar.words.contains(stem))
+        {
+            similar.words.append(stem);
+        }
+    }
+    // Two words or fewer: all of them. More: most of them - three of four,
+    // four of five - so one left out or put otherwise still counts
+    const auto count = static_cast<int>(similar.words.size());
+    similar.needed =
+        count <= 2 ? count
+                   : std::min(count, std::max(2, static_cast<int>(
+                                                     std::ceil(count * 0.7))));
+    return similar;
+}
+
+bool AutoMessages::matches(const Rule &rule, const QString &message)
+{
+    if (rule.text.trimmed().isEmpty() || !rule.similar)
+    {
+        return !rule.pattern.isEmpty() && compiled(rule.pattern).isValid() &&
+               compiled(rule.pattern).match(message).hasMatch();
+    }
+
+    const auto words = wordsIn(message, rule.variants);
+    for (const auto &alternative : rule.text.split(u','))
+    {
+        if (alternative.trimmed().isEmpty())
+        {
+            continue;
+        }
+        // Written with & or * it says exactly what it wants - kept as it is
+        if (alternative.contains(u'&') || alternative.contains(u'*'))
+        {
+            const auto pattern = patternFromText(alternative, rule.variants);
+            if (!pattern.isEmpty() && compiled(pattern).match(message).hasMatch())
+            {
+                return true;
+            }
+            continue;
+        }
+        const auto similar = similarOf(alternative, rule.variants);
+        if (similar.words.isEmpty())
+        {
+            continue;
+        }
+        int found = 0;
+        for (const auto &stem : similar.words)
+        {
+            // A short word whole, a longer one by its stem
+            const bool there = std::ranges::any_of(words, [&](const QString &w) {
+                return stem.size() < 4 ? w == stem : w.startsWith(stem);
+            });
+            if (there)
+            {
+                found++;
+            }
+        }
+        if (found >= similar.needed)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 QString AutoMessages::problemWith(const QString &pattern)

@@ -262,7 +262,13 @@ when something happens in a channel:
   something else. A gift of ten subs is one event, not eleven.
 - **Sub**, **Resub**, **Raid** from so many viewers on
 - A **chat message**, recognised one of two ways, picked per rule:
-  - **Wörter** - just type them: `wann stream?` finds "wann stream",
+  - **Wörter** - just type a sentence. With **Auch ähnlich gestellte
+    Fragen erkennen** (on to begin with) it finds the same question put
+    otherwise: the words that matter, without fillers like "du" or "noch"
+    and cut to their stem, most of them anywhere in the message - `wie
+    lange streamst du heute` also finds "wie lange heute noch?" and "wie
+    lang bist du heute am start". The page shows which words count and how
+    many are needed. Switched off: `wann stream?` finds "wann stream",
     "Wann Stream?!" and "hey, wann... stream" - case and punctuation do not
     matter, inside other words it does not count. `,` parts alternatives,
     `&` wants every part in any order (`wann & stream`), `*` ends a word

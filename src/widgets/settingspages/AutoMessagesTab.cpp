@@ -244,11 +244,11 @@ AutoMessagesTab::AutoMessagesTab()
         simple->setContentsMargins(0, 0, 0, 0);
         this->fromText_ = new QLineEdit;
         this->fromText_->setPlaceholderText(
-            "z. B. wann stream, wann & live, was bau*");
+            "z. B. wie lange streamst du heute");
         this->fromText_->setToolTip(
-            "Die Wörter, auf die geantwortet werden soll. Groß-/Klein-\n"
-            "schreibung und Satzzeichen sind egal - „wann stream?“ trifft\n"
-            "auch „Wann Stream“ -, mitten in anderen Wörtern zählt es nicht.\n"
+            "Ein Satz, auf den geantwortet werden soll - mit „ähnlich\n"
+            "gestellte Fragen“ findet er auch die Frage anders formuliert.\n"
+            "Groß-/Kleinschreibung und Satzzeichen sind egal.\n"
             "\n"
             ",  trennt Alternativen: wann stream, wann live\n"
             "&  alle Teile, egal in welcher Reihenfolge: wann & stream\n"
@@ -265,6 +265,16 @@ AutoMessagesTab::AutoMessagesTab()
             "Wie bei den Highlights: Zahlen und Zeichen statt Buchstaben,\n"
             "gedehnte Buchstaben und gleich aussehende aus anderen Alphabeten.");
         simple->addWidget(this->variants_);
+        this->similar_ = new QCheckBox(
+            "Auch ähnlich gestellte Fragen erkennen (empfohlen)");
+        this->similar_->setToolTip(
+            "Aus dem Satz zählen die Wörter, die etwas sagen - ohne „du“,\n"
+            "„ist“, „noch“ und Co. -, gekürzt auf ihren Stamm. Eine Nachricht\n"
+            "passt, wenn die meisten davon vorkommen, in beliebiger\n"
+            "Reihenfolge. „wie lange streamst du heute“ findet so auch\n"
+            "„wie lange heute noch?“ und „wie lang bist du heute am start“.\n"
+            "Teile mit & oder * gelten genau so, wie sie geschrieben sind.");
+        simple->addWidget(this->similar_);
         box->addWidget(this->simpleBox_);
 
         this->pattern_ = new QLineEdit;
@@ -375,6 +385,7 @@ AutoMessagesTab::AutoMessagesTab()
     QObject::connect(this->pattern_, &QLineEdit::textChanged, this, changed);
     QObject::connect(this->fromText_, &QLineEdit::textChanged, this, changed);
     QObject::connect(this->variants_, &QCheckBox::toggled, this, changed);
+    QObject::connect(this->similar_, &QCheckBox::toggled, this, changed);
     QObject::connect(this->patternMode_, &QComboBox::currentIndexChanged, this,
                      [this](int mode) {
                          if (this->filling_)
@@ -392,6 +403,8 @@ AutoMessagesTab::AutoMessagesTab()
                          }
                          this->simpleBox_->setVisible(mode == 0);
                          this->pattern_->setReadOnly(mode == 0);
+                         this->pattern_->setVisible(
+                             mode == 1 || !this->similar_->isChecked());
                          this->takeFields();
                      });
     QObject::connect(this->testText_, &QLineEdit::textChanged, this, [this] {
@@ -463,7 +476,10 @@ void AutoMessagesTab::showRule()
     this->pattern_->setReadOnly(simple);
     this->fromText_->setText(rule.text);
     this->variants_->setChecked(rule.variants);
+    this->similar_->setChecked(rule.similar);
     this->pattern_->setText(rule.pattern);
+    // With similar sentences there is no regex to look at
+    this->pattern_->setVisible(!simple || !rule.similar);
     this->count_->setValue(rule.minCount);
     this->replies_->setPlainText(rule.replies.join('\n'));
     this->delayMin_->setValue(rule.delayMin);
@@ -499,7 +515,15 @@ void AutoMessagesTab::showPatternState()
         this->patternStatus_->clear();
         return;
     }
-    const auto problem = AutoMessages::problemWith(rule.pattern);
+    const bool byWords = !rule.text.trimmed().isEmpty();
+    const bool similar = byWords && rule.similar;
+    const auto problem = similar ? QString()
+                         : byWords || this->patternMode_->currentIndex() == 0
+                             ? (rule.pattern.isEmpty()
+                                    ? QStringLiteral("Ohne Wörter antwortet die "
+                                                     "Regel nie.")
+                                    : QString())
+                             : AutoMessages::problemWith(rule.pattern);
     if (!problem.isEmpty())
     {
         this->patternStatus_->setText(
@@ -507,16 +531,55 @@ void AutoMessagesTab::showPatternState()
                 .arg(problem.toHtmlEscaped()));
         return;
     }
+    QString line = QStringLiteral("Muster sitzt.");
+    if (similar)
+    {
+        // What each sentence comes down to, so it is plain what is found
+        QStringList parts;
+        for (const auto &sentence : rule.text.split(u','))
+        {
+            if (sentence.trimmed().isEmpty())
+            {
+                continue;
+            }
+            if (sentence.contains(u'&') || sentence.contains(u'*'))
+            {
+                parts.append(QStringLiteral("„%1“ genau so")
+                                 .arg(sentence.trimmed().toHtmlEscaped()));
+                continue;
+            }
+            const auto found =
+                AutoMessages::similarOf(sentence, rule.variants);
+            if (found.words.isEmpty())
+            {
+                continue;
+            }
+            QStringList shown;
+            for (const auto &word : found.words)
+            {
+                shown.append(word.size() < 4 ? word : word + u'…');
+            }
+            parts.append(
+                found.needed == found.words.size()
+                    ? QStringLiteral("alle von: <b>%1</b>")
+                          .arg(shown.join(QStringLiteral(", ")).toHtmlEscaped())
+                    : QStringLiteral("mindestens %1 von: <b>%2</b>")
+                          .arg(found.needed)
+                          .arg(shown.join(QStringLiteral(", ")).toHtmlEscaped()));
+        }
+        line = parts.isEmpty()
+                   ? QStringLiteral("<span style=\"color:#ffaa00\">Der Satz "
+                                    "hat nur Füllwörter - schreib ein Wort "
+                                    "dazu, das etwas sagt.</span>")
+                   : QStringLiteral("Erkennt Nachrichten mit ") +
+                         parts.join(QStringLiteral(" · oder ")) + u'.';
+    }
     // ChattiFlexii: the test message below, tried against this rule as it
     // is typed - no need to press Testen to see whether it is found
     const auto sample = this->testText_->text();
-    QString line = QStringLiteral("Muster sitzt.");
     if (!sample.trimmed().isEmpty())
     {
-        const QRegularExpression regex(
-            rule.pattern, QRegularExpression::CaseInsensitiveOption |
-                              QRegularExpression::UseUnicodePropertiesOption);
-        line += regex.match(sample).hasMatch()
+        line += AutoMessages::matches(rule, sample)
                     ? QStringLiteral(" <span style=\"color:#3ecf8e\">✓ Die "
                                      "Test-Nachricht wird erkannt.</span>")
                     : QStringLiteral(" <span style=\"color:#ffaa00\">✗ Die "
@@ -547,7 +610,9 @@ void AutoMessagesTab::takeFields()
         // Built from the words - shown below them, as a regex to go on from
         rule.text = this->fromText_->text();
         rule.variants = this->variants_->isChecked();
+        rule.similar = this->similar_->isChecked();
         rule.pattern = AutoMessages::patternFromText(rule.text, rule.variants);
+        this->pattern_->setVisible(!rule.similar);
         const QSignalBlocker blocker(this->pattern_);
         this->pattern_->setText(rule.pattern);
     }

@@ -3358,6 +3358,62 @@ TEST(FlexiiAutoMessages, PatternFromPlainText)
               "Tom usernames Tom");
 }
 
+TEST(FlexiiAutoMessages, OneSentenceFindsTheSameQuestionPutOtherwise)
+{
+    using Kind = AutoMessages::Kind;
+    auto rule = autoRule(Kind::Chat, 1, "{user} bis aus ist ka");
+    rule.text = "wie lange streamst du heute?";
+    rule.similar = true;
+    rule.pattern = AutoMessages::patternFromText(rule.text);
+
+    // The words that matter, cut to their stem - three of four needed
+    const auto similar = AutoMessages::similarOf(rule.text, false);
+    EXPECT_EQ(similar.words,
+              QStringList({"wie", "lang", "stream", "heut"}));
+    EXPECT_EQ(similar.needed, 3);
+
+    for (const auto *message :
+         {"wie lange stream heute", "Wie lange streamst du heute",
+          "wie lange heute noch?", "was sagst du wie lang bist du heute am start",
+          "heute wie lange noch", "WIE LANGE HEUTE"})
+    {
+        EXPECT_TRUE(AutoMessages::matches(rule, message)) << message;
+    }
+    for (const auto *message :
+         {"wie gehts dir heute", "lange nicht gesehen", "stream heute?",
+          "wann streamst du"})
+    {
+        EXPECT_FALSE(AutoMessages::matches(rule, message)) << message;
+    }
+
+    // Switched off, the sentence is found only as written
+    rule.similar = false;
+    EXPECT_FALSE(AutoMessages::matches(rule, "wie lange heute noch?"));
+    EXPECT_TRUE(AutoMessages::matches(rule, "Wie lange streamst du heute"));
+
+    // A short question needs all its words
+    auto fitna = autoRule(Kind::Chat, 1, "!termine");
+    fitna.text = "wann ist fitna?";
+    EXPECT_TRUE(AutoMessages::matches(fitna, "Wann fitna"));
+    EXPECT_TRUE(AutoMessages::matches(fitna, "fitna wann denn"));
+    EXPECT_FALSE(AutoMessages::matches(fitna, "wann stream"));
+
+    // However it is written, if asked for
+    auto loose = rule;
+    loose.similar = true;
+    loose.variants = true;
+    EXPECT_TRUE(AutoMessages::matches(loose, "w1e laaange h3ute"));
+
+    // And through pick, as in the chat
+    const std::vector<AutoMessages::Rule> rules{loose};
+    AutoMessages::Event event{.kind = Kind::Chat, .channel = "zarbex",
+                              .login = "tom", .displayName = "Tom",
+                              .text = "wie lang bist du heute am start"};
+    EXPECT_EQ(AutoMessages::pick(rules, event, {},
+                                 QDateTime::currentDateTimeUtc()),
+              0);
+}
+
 TEST(FlexiiAutoMessages, ChatPatternAndChannel)
 {
     using Kind = AutoMessages::Kind;

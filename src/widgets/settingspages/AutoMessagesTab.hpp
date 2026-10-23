@@ -65,6 +65,7 @@ private:
     QWidget *simpleBox_{};
     QLineEdit *fromText_{};
     QCheckBox *variants_{};
+    QCheckBox *similar_{};
     QLineEdit *pattern_{};
     QLabel *patternStatus_{};
     QWidget *countRow_{};

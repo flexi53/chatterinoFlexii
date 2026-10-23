@@ -44,6 +44,11 @@ public:
         /// ... and whether those words are found however they are written,
         /// as highlights find them: w4nn, waaann, wаnn with a Cyrillic а
         bool variants = false;
+        /// ... and whether a sentence among them also finds the same
+        /// question put otherwise: its words that matter, cut to their
+        /// stem, most of them anywhere in the message. "wie lange streamst
+        /// du heute" finds "wie lange heute noch" too.
+        bool similar = true;
         /// Kind::Gift and Kind::Raid: from how many subs or viewers on.
         /// Of several matching rules the one with the highest wins.
         int minCount = 1;
@@ -109,6 +114,18 @@ public:
     /// "bau*" also finds baust and baut. With @a variants the words are
     /// found however they are written. Empty when there is nothing to match.
     static QString patternFromText(const QString &text, bool variants = false);
+
+    /// Whether @a message is one @a rule answers - by its words, the
+    /// sentences among them also when put otherwise, or by its regex
+    static bool matches(const Rule &rule, const QString &message);
+
+    /// What a sentence looks for when similar ones count: its words that
+    /// matter, cut to their stem ("lang…"), and how many must be there
+    struct Similar {
+        QStringList words;
+        int needed = 0;
+    };
+    static Similar similarOf(const QString &sentence, bool variants);
 
     /// Why @a pattern is no valid regular expression, empty when it is
     static QString problemWith(const QString &pattern);
