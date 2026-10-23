@@ -10,6 +10,7 @@
 
 #include <pajlada/signals/scoped-connection.hpp>
 #include <pajlada/signals/signal.hpp>
+#include <QElapsedTimer>
 #include <QPixmap>
 #include <QPointer>
 
@@ -68,8 +69,13 @@ public:
 private:
     /// The size it was given by hand, or the size its content needs
     void fitSize();
+    /// Whether it is past the moment of settling after opening
+    bool settled() const;
     /// Geometry changed by the program, not by hand, is not kept
     bool placing_ = false;
+    /// Since it opened - what happens to its geometry in the first moment
+    /// is it settling, not someone changing it
+    QElapsedTimer shownClock_;
 
 private:
     void installEvents();

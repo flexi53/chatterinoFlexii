@@ -1225,13 +1225,21 @@ void UserInfoPopup::showAt(QPoint cursor, QPoint offset)
     }
     this->show();
     this->placing_ = false;
+    this->shownClock_.start();
+}
+
+bool UserInfoPopup::settled() const
+{
+    constexpr qint64 SETTLING_MS = 800;
+    return this->shownClock_.isValid() &&
+           this->shownClock_.elapsed() > SETTLING_MS;
 }
 
 void UserInfoPopup::moveEvent(QMoveEvent *event)
 {
     DraggablePopup::moveEvent(event);
     // Moved by hand - dragged by its title or anywhere in it
-    if (this->isVisible() && !this->placing_)
+    if (this->isVisible() && !this->placing_ && this->settled())
     {
         getSettings()->usercardX.setValue(this->x());
         getSettings()->usercardY.setValue(this->y());
@@ -1242,9 +1250,10 @@ void UserInfoPopup::moveEvent(QMoveEvent *event)
 void UserInfoPopup::resizeEvent(QResizeEvent *event)
 {
     DraggablePopup::resizeEvent(event);
-    // Made bigger or smaller by hand, with the grip or the edge
-    if (this->isVisible() && !this->placing_ &&
-        QGuiApplication::mouseButtons() != Qt::NoButton)
+    // Made bigger or smaller by hand, with the grip or the edge. On macOS
+    // the system does the dragging, so no mouse button is seen pressed -
+    // whatever the program did not do itself counts.
+    if (this->isVisible() && !this->placing_ && this->settled())
     {
         getSettings()->usercardWidth.setValue(this->width());
         getSettings()->usercardHeight.setValue(this->height());
