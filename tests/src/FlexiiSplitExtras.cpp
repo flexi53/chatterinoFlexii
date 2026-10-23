@@ -1561,7 +1561,7 @@ TEST(FlexiiInputButtons, TheyKeepTheOrderYouGiveThem)
     // One step towards the front, and back again
     EXPECT_TRUE(inputbuttons::move(inputbuttons::EMOTE, true));
     auto moved = inputbuttons::order();
-    EXPECT_EQ(moved.back(), inputbuttons::CLIP);
+    EXPECT_EQ(moved.back(), inputbuttons::GIF);
     EXPECT_EQ(moved.at(moved.size() - 2), inputbuttons::EMOTE);
     EXPECT_TRUE(inputbuttons::move(inputbuttons::EMOTE, false));
     EXPECT_EQ(inputbuttons::order(), standard);

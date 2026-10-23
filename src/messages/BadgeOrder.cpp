@@ -61,7 +61,7 @@ QString nameOf(const QString &key)
     }
     if (key == FROM_SONKERINO)
     {
-        return QStringLiteral("sonkerino");
+        return QStringLiteral("Sonkerino");
     }
     if (key == FROM_CHATTI)
     {
