@@ -1485,6 +1485,13 @@ TwitchModerationElement::TwitchModerationElement(bool onlyPin)
 {
 }
 
+TwitchModerationElement::TwitchModerationElement(bool onlyPin, bool withDelete)
+    : MessageElement(MessageElementFlag::ModeratorTools)
+    , onlyPin_(onlyPin)
+    , withDelete_(withDelete)
+{
+}
+
 void TwitchModerationElement::addToContainer(MessageLayoutContainer &container,
                                              const MessageLayoutContext &ctx)
 {
@@ -1498,7 +1505,9 @@ void TwitchModerationElement::addToContainer(MessageLayoutContainer &container,
         for (const auto &action : *actions)
         {
             if (this->onlyPin_ &&
-                action.getType() != ModerationAction::Type::Pin)
+                action.getType() != ModerationAction::Type::Pin &&
+                !(this->withDelete_ &&
+                  action.getType() == ModerationAction::Type::Delete))
             {
                 continue;
             }
@@ -1522,7 +1531,8 @@ void TwitchModerationElement::addToContainer(MessageLayoutContainer &container,
 
 std::unique_ptr<MessageElement> TwitchModerationElement::clone() const
 {
-    auto el = std::make_unique<TwitchModerationElement>(this->onlyPin_);
+    auto el = std::make_unique<TwitchModerationElement>(this->onlyPin_,
+                                                        this->withDelete_);
     el->cloneFrom(*this);
     return el;
 }
@@ -1534,6 +1544,10 @@ QJsonObject TwitchModerationElement::toJson() const
     if (this->onlyPin_)
     {
         base["onlyPin"_L1] = true;
+    }
+    if (this->withDelete_)
+    {
+        base["withDelete"_L1] = true;
     }
 
     return base;

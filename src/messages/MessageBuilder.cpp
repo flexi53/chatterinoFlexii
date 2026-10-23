@@ -1815,8 +1815,13 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
     else
     {
         // ChattiFlexii: a mod's or the broadcaster's message can still be
-        // pinned, so the pin button stands there alone
-        builder.emplace<TwitchModerationElement>(true);
+        // pinned, so the pin button stands there alone - on one's own
+        // message with the delete button, as one may delete what one wrote
+        const bool own =
+            builder->loginName.compare(
+                getApp()->getAccounts()->twitch.getCurrent()->getUserName(),
+                Qt::CaseInsensitive) == 0;
+        builder.emplace<TwitchModerationElement>(true, own);
     }
 
     // ChattiFlexii: in the order set under Aussehen -> Chat

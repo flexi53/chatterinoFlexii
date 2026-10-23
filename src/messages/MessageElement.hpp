@@ -738,6 +738,9 @@ public:
     /// banned for - a mod's or the broadcaster's - which can still be
     /// pinned
     explicit TwitchModerationElement(bool onlyPin);
+    /// ChattiFlexii: @a withDelete adds the delete buttons to the pin - for
+    /// one's own messages, which a moderator can delete but not time out
+    TwitchModerationElement(bool onlyPin, bool withDelete);
 
     void addToContainer(MessageLayoutContainer &container,
                         const MessageLayoutContext &ctx) override;
@@ -749,6 +752,7 @@ public:
 
 private:
     bool onlyPin_ = false;
+    bool withDelete_ = false;
 };
 
 // Forces a linebreak
