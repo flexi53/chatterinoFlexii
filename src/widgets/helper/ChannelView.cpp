@@ -485,6 +485,15 @@ ChannelView::ChannelView(InternalCtor /*tag*/, QWidget *parent, Split *split,
         backgroundChanged, this->signalHolder_, false);
     getSettings()->chatBackgroundPerChannel.connect(backgroundChanged,
                                                     this->signalHolder_, false);
+    // A picture that moves paints this chat again with each of its frames
+    this->signalHolder_.managedConnect(chatbackground::frameChanged(), [this] {
+        if (!this->isOverlay_ && this->isVisible() &&
+            chatbackground::moves(chatbackground::fileFor(
+                pinnedsplits::nameOf(this->channel_))))
+        {
+            this->update();
+        }
+    });
     getSettings()->chatBackgroundInGaps.connect(backgroundChanged,
                                                 this->signalHolder_, false);
     getSettings()->chatBackgroundBehindTabs.connect(backgroundChanged,

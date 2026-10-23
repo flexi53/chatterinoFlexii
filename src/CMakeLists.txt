@@ -1158,6 +1158,19 @@ list(APPEND SOURCE_FILES ${RES_AUTOGEN_FILES})
 
 add_library(${LIBRARY_PROJECT} OBJECT ${SOURCE_FILES})
 
+# ChattiFlexii: videos as the chat's background, where Qt has Multimedia
+if(TARGET Qt${MAJOR_QT_VERSION}::Multimedia)
+    target_link_libraries(${LIBRARY_PROJECT}
+        PUBLIC
+        Qt${MAJOR_QT_VERSION}::Multimedia
+    )
+    target_compile_definitions(${LIBRARY_PROJECT}
+        PUBLIC
+        CHATTERINO_HAVE_MULTIMEDIA
+    )
+    message(STATUS "Building with video backgrounds (Qt Multimedia).")
+endif()
+
 if(CHATTERINO_PLUGINS)
     target_compile_definitions(${LIBRARY_PROJECT}
         PUBLIC

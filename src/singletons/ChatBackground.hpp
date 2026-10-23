@@ -10,6 +10,8 @@
 #include <QSize>
 #include <QString>
 
+#include <pajlada/signals/signal.hpp>
+
 class QPainter;
 class QWidget;
 
@@ -66,6 +68,16 @@ void paint(QPainter &painter, const QRect &area, const Place &place,
 
 /// Throws away what is kept, after a file or the way it is fitted changed
 void forget();
+
+/// ChattiFlexii: whether @a file moves - an animated GIF or WebP, or a
+/// video where this build can play them
+bool moves(const QString &file);
+/// Fires when a moving picture shows its next frame - whatever shows one
+/// paints itself again. At most 20 times a second, and not while another
+/// program is in front where the emotes rest then too.
+pajlada::Signals::NoArgSignal &frameChanged();
+/// What the file dialogs offer to pick from
+QString fileFilter();
 
 /// Takes @a file into the profile, so the picture stays where Chatti finds
 /// it even when the original is moved or the stick it came from is pulled.

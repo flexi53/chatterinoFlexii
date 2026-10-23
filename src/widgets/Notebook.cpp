@@ -95,6 +95,15 @@ Notebook::Notebook(QWidget *parent)
             page->insertSplit(draggedSplit);
         });
 
+    // ChattiFlexii: a moving picture behind the tabs moves there too
+    this->signalHolder_.managedConnect(chatbackground::frameChanged(), [this] {
+        if (getSettings()->chatBackgroundBehindTabs && this->isVisible() &&
+            chatbackground::moves(getSettings()->chatBackground.getValue()))
+        {
+            this->update();
+        }
+    });
+
     // Repaint the tab bar when its colours are changed on the Look page
     for (auto *setting : {&getSettings()->tabBarBackgroundColor,
                           &getSettings()->tabBarGradientTopColor,

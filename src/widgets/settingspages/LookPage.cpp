@@ -940,7 +940,10 @@ void LookPage::buildChatTab(GeneralPageView &layout)
         "lesbar bleibt, wird die Chatfarbe darüber gelegt - wie stark, "
         "stellst du mit dem Schleier ein; und die Nachrichtenzeilen lassen "
         "das Bild so weit durch, wie du es hier sagst. Das Bild wandert "
-        "beim Scrollen nicht mit und gilt für alle Chats.");
+        "beim Scrollen nicht mit und gilt für alle Chats. Ein animiertes "
+        "GIF oder WebP bewegt sich, ein Video (mp4, mov, webm) läuft ohne "
+        "Ton in Schleife - beides ruht, wenn ein anderes Programm vorne "
+        "ist, wie die animierten Emotes.");
 
     {
         auto *name = new QLabel;
@@ -963,7 +966,7 @@ void LookPage::buildChatTab(GeneralPageView &layout)
         QObject::connect(pick, &QPushButton::clicked, this, [this] {
             const auto file = QFileDialog::getOpenFileName(
                 this, "Bild für den Chat", QDir::homePath(),
-                "Bilder (*.png *.jpg *.jpeg *.webp *.bmp *.gif)");
+                chatbackground::fileFilter());
             if (file.isEmpty())
             {
                 return;

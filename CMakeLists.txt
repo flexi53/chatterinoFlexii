@@ -153,6 +153,9 @@ find_package(Qt${MAJOR_QT_VERSION} REQUIRED
     Concurrent
 )
 
+# ChattiFlexii: a video under the chat - built in where Qt has it
+find_package(Qt${MAJOR_QT_VERSION} COMPONENTS Multimedia)
+
 find_package(Qt${MAJOR_QT_VERSION} COMPONENTS WidgetsPrivate)
 find_package(Qt${MAJOR_QT_VERSION} COMPONENTS NetworkPrivate)
 if(CHATTERINO_ALLOW_PRIVATE_QT_API)

@@ -957,7 +957,7 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             }
             const auto file = QFileDialog::getOpenFileName(
                 this, "Bild für diesen Chat", QDir::homePath(),
-                "Bilder (*.png *.jpg *.jpeg *.webp *.bmp *.gif)");
+                chatbackground::fileFilter());
             if (file.isEmpty())
             {
                 return;

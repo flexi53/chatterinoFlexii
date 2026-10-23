@@ -9,6 +9,11 @@
 #include "singletons/Settings.hpp"
 
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QGuiApplication>
+#include <QImageReader>
+#include <QMovie>
+#include <QUrl>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -21,7 +26,15 @@
 #include <QStringList>
 #include <QWidget>
 
+#ifdef CHATTERINO_HAVE_MULTIMEDIA
+#    include <QMediaPlayer>
+#    include <QVideoFrame>
+#    include <QVideoSink>
+#endif
+
 #include <algorithm>
+#include <map>
+#include <memory>
 #include <vector>
 
 using namespace Qt::Literals;
@@ -82,12 +95,249 @@ QSet<QString> switchedOff()
 /// What each place picked for itself, by key
 QJsonObject ownPictures()
 {
+    // Asked on every repaint of every chat - read anew only when it changed
+    static QString lastValue;
+    static QJsonObject lastParsed;
     const auto value = getSettings()->chatBackgroundPerChannel.getValue();
-    if (value.isEmpty())
+    if (value != lastValue)
+    {
+        lastValue = value;
+        lastParsed = value.isEmpty()
+                         ? QJsonObject()
+                         : QJsonDocument::fromJson(value.toUtf8()).object();
+    }
+    return lastParsed;
+}
+
+/// The endings of the videos this build can play
+const QStringList &videoSuffixes()
+{
+#ifdef CHATTERINO_HAVE_MULTIMEDIA
+    static const QStringList suffixes{u"mp4"_s, u"mov"_s, u"m4v"_s,
+                                      u"webm"_s, u"mkv"_s};
+#else
+    static const QStringList suffixes;
+#endif
+    return suffixes;
+}
+
+bool isVideo(const QString &file)
+{
+    return videoSuffixes().contains(QFileInfo(file).suffix().toLower());
+}
+
+/// ChattiFlexii: a picture that moves - its frames as they come, from a
+/// QMovie for animated pictures or a media player for videos, looping
+class Motion : public QObject
+{
+public:
+    explicit Motion(const QString &file)
+        : file_(file)
+    {
+        if (isVideo(file))
+        {
+#ifdef CHATTERINO_HAVE_MULTIMEDIA
+            this->player_ = new QMediaPlayer(this);
+            this->sink_ = new QVideoSink(this);
+            this->player_->setVideoSink(this->sink_);
+            this->player_->setLoops(QMediaPlayer::Infinite);
+            this->player_->setSource(QUrl::fromLocalFile(file));
+            QObject::connect(this->sink_, &QVideoSink::videoFrameChanged, this,
+                             [this](const QVideoFrame &frame) {
+                                 if (!this->due())
+                                 {
+                                     return;
+                                 }
+                                 this->frame_ = frame.toImage();
+                                 this->shown();
+                             });
+#endif
+        }
+        else
+        {
+            this->movie_ = new QMovie(file, {}, this);
+            this->movie_->setCacheMode(QMovie::CacheAll);
+            QObject::connect(this->movie_, &QMovie::frameChanged, this,
+                             [this] {
+                                 if (!this->due())
+                                 {
+                                     return;
+                                 }
+                                 this->frame_ = this->movie_->currentImage();
+                                 this->shown();
+                             });
+        }
+        this->setRunning(true);
+    }
+
+    const QImage &frame() const
+    {
+        return this->frame_;
+    }
+
+    /// Counts up with every frame shown, so what was fitted to the last
+    /// one is known to be old
+    quint64 serial() const
+    {
+        return this->serial_;
+    }
+
+    void setRunning(bool running)
+    {
+        if (this->movie_ != nullptr)
+        {
+            if (running && this->movie_->state() == QMovie::NotRunning)
+            {
+                this->movie_->start();
+            }
+            else
+            {
+                this->movie_->setPaused(!running);
+            }
+        }
+#ifdef CHATTERINO_HAVE_MULTIMEDIA
+        if (this->player_ != nullptr)
+        {
+            if (running)
+            {
+                this->player_->play();
+            }
+            else
+            {
+                this->player_->pause();
+            }
+        }
+#endif
+    }
+
+    /// What was fitted to a size, for the last frame it was fitted to
+    struct Fitted {
+        quint64 serial = 0;
+        QPixmap picture;
+    };
+    std::vector<std::pair<std::pair<QSize, int>, Fitted>> fitted;
+
+private:
+    /// Whether enough time passed since the last frame - more than 20 a
+    /// second costs more than anyone sees
+    bool due()
+    {
+        constexpr qint64 MIN_GAP_MS = 50;
+        if (this->clock_.isValid() && this->clock_.elapsed() < MIN_GAP_MS)
+        {
+            return false;
+        }
+        this->clock_.restart();
+        return true;
+    }
+
+    void shown()
+    {
+        this->serial_++;
+        frameChanged().invoke();
+    }
+
+    QString file_;
+    QMovie *movie_ = nullptr;
+#ifdef CHATTERINO_HAVE_MULTIMEDIA
+    QMediaPlayer *player_ = nullptr;
+    QVideoSink *sink_ = nullptr;
+#endif
+    QImage frame_;
+    quint64 serial_ = 0;
+    QElapsedTimer clock_;
+};
+
+/// The moving pictures playing now, by file
+std::map<QString, std::unique_ptr<Motion>> &motions()
+{
+    static std::map<QString, std::unique_ptr<Motion>> all;
+    return all;
+}
+
+/// Whether moving pictures run now: not while another program is in front,
+/// where Settings -> General lets the emotes rest then too
+bool shouldRun()
+{
+    return !getSettings()->animationsWhenFocused ||
+           QGuiApplication::applicationState() == Qt::ApplicationActive;
+}
+
+Motion &motionFor(const QString &file)
+{
+    static bool watching = false;
+    if (!watching)
+    {
+        watching = true;
+        QObject::connect(qApp, &QGuiApplication::applicationStateChanged, qApp,
+                         [] {
+                             const auto run = shouldRun();
+                             for (auto &[file, motion] : motions())
+                             {
+                                 motion->setRunning(run);
+                             }
+                         });
+    }
+    auto &slot = motions()[file];
+    if (!slot)
+    {
+        slot = std::make_unique<Motion>(file);
+        slot->setRunning(shouldRun());
+    }
+    return *slot;
+}
+
+/// The current frame of a moving picture fitted to @a over, from what was
+/// fitted to the same frame before
+QPixmap movingFrame(const QString &file, Fit fit, QSize over, qreal ratio)
+{
+    auto &motion = motionFor(file);
+    const auto &frame = motion.frame();
+    if (frame.isNull() || over.isEmpty())
     {
         return {};
     }
-    return QJsonDocument::fromJson(value.toUtf8()).object();
+    const std::pair key{over * ratio, int(fit)};
+    auto it = std::ranges::find(motion.fitted, key,
+                                &decltype(motion.fitted)::value_type::first);
+    if (it == motion.fitted.end())
+    {
+        // A few sizes at most: the chats, the strip and the gaps
+        if (motion.fitted.size() >= 8)
+        {
+            motion.fitted.erase(motion.fitted.begin());
+        }
+        motion.fitted.push_back({key, {}});
+        it = std::prev(motion.fitted.end());
+    }
+    auto &fitted = it->second;
+    if (fitted.serial != motion.serial() || fitted.picture.isNull())
+    {
+        const QSize pixels = over * ratio;
+        QImage scaled;
+        switch (fit)
+        {
+            case Fit::Fill:
+                scaled = frame.scaled(pixels, Qt::KeepAspectRatioByExpanding,
+                                      Qt::SmoothTransformation);
+                break;
+            case Fit::Whole:
+                scaled = frame.scaled(pixels, Qt::KeepAspectRatio,
+                                      Qt::SmoothTransformation);
+                break;
+            case Fit::Tile:
+            case Fit::Middle:
+                scaled = frame;
+                break;
+        }
+        fitted.picture = QPixmap::fromImage(scaled);
+        if (fit == Fit::Fill || fit == Fit::Whole)
+        {
+            fitted.picture.setDevicePixelRatio(ratio);
+        }
+        fitted.serial = motion.serial();
+    }
+    return fitted.picture;
 }
 
 QPixmap source(const QString &file)
@@ -271,8 +521,10 @@ void paint(QPainter &painter, const QRect &area, const Place &place,
         std::clamp(getSettings()->chatBackgroundFit.getValue(), 0, 3);
     const auto fit = static_cast<Fit>(wanted);
 
-    const auto &picture = fittedFor(file, wanted, place.whole,
-                                    painter.device()->devicePixelRatioF());
+    const auto ratio = painter.device()->devicePixelRatioF();
+    const auto picture = moves(file)
+                             ? movingFrame(file, fit, place.whole, ratio)
+                             : fittedFor(file, wanted, place.whole, ratio);
     if (picture.isNull())
     {
         return;
@@ -315,11 +567,64 @@ void paint(QPainter &painter, const QRect &area, const Place &place,
 void forget()
 {
     kept() = {};
+    // What moves and is no longer chosen anywhere stops
+    QSet<QString> inUse{getSettings()->chatBackground.getValue()};
+    const auto own = ownPictures();
+    for (auto it = own.begin(); it != own.end(); ++it)
+    {
+        inUse.insert(it.value().toString());
+    }
+    std::erase_if(motions(), [&inUse](const auto &entry) {
+        return !inUse.contains(entry.first);
+    });
+}
+
+bool moves(const QString &file)
+{
+    if (file.isEmpty())
+    {
+        return false;
+    }
+    if (isVideo(file))
+    {
+        return true;
+    }
+    // Asked on every repaint - what a file is does not change, as a file
+    // chosen anew gets a new name
+    static QHash<QString, bool> known;
+    const auto it = known.find(file);
+    if (it != known.end())
+    {
+        return *it;
+    }
+    QImageReader reader(file);
+    const bool animated = reader.supportsAnimation() && reader.imageCount() > 1;
+    known.insert(file, animated);
+    return animated;
+}
+
+pajlada::Signals::NoArgSignal &frameChanged()
+{
+    static pajlada::Signals::NoArgSignal signal;
+    return signal;
+}
+
+QString fileFilter()
+{
+    QString endings = u"*.png *.jpg *.jpeg *.webp *.bmp *.gif"_s;
+    for (const auto &suffix : videoSuffixes())
+    {
+        endings += u" *."_s + suffix;
+    }
+    return videoSuffixes().isEmpty() ? u"Bilder (%1)"_s.arg(endings)
+                                     : u"Bilder und Videos (%1)"_s.arg(endings);
 }
 
 QString adopt(const QString &file)
 {
-    if (QPixmap(file).isNull())
+    // A video cannot be read as a picture; that it can be read at all is
+    // what is asked of it
+    if (isVideo(file) ? !QFileInfo(file).isReadable() : QPixmap(file).isNull())
     {
         return {};
     }

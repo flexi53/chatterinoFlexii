@@ -222,6 +222,13 @@ background, text, system text, links, the accent colour, split headers and
 the input box. A colour left empty stays as the theme has it; switching it
 off brings the theme back and keeps your colours for later.
 
+A **picture under the chat** - Chat tab - lies behind the messages, under a
+veil in the chat's colour so the writing stays readable, for all chats or
+one picture spread over the whole window; a chat can switch it off or take
+its own from the split's menu. An animated **GIF** or WebP moves, and a
+**video** (mp4, mov, webm) runs silently in a loop - both rest while
+another program is in front, as the animated emotes do.
+
 ## User card
 
 - Shows the last **7 days** of a user's messages instead of roughly the last

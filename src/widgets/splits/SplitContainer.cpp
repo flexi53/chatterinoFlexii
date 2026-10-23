@@ -44,6 +44,16 @@ SplitContainer::SplitContainer(Notebook *parent)
 {
     this->refreshTabTitle();
 
+    // ChattiFlexii: a moving picture in the room between the chats moves
+    // there too
+    this->signalHolder_.managedConnect(chatbackground::frameChanged(), [this] {
+        if (getSettings()->chatBackgroundInGaps && this->isVisible() &&
+            chatbackground::moves(getSettings()->chatBackground.getValue()))
+        {
+            this->update();
+        }
+    });
+
     this->signalHolder_.managedConnect(
         Split::modifierStatusChanged, [this](auto modifiers) {
             this->layout();
