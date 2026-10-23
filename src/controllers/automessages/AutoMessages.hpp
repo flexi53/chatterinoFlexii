@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "util/SimilarSentence.hpp"
+
 #include <QDateTime>
 #include <QHash>
 #include <QString>
@@ -121,10 +123,7 @@ public:
 
     /// What a sentence looks for when similar ones count: its words that
     /// matter, cut to their stem ("lang…"), and how many must be there
-    struct Similar {
-        QStringList words;
-        int needed = 0;
-    };
+    using Similar = similarsentence::Similar;
     static Similar similarOf(const QString &sentence, bool variants);
 
     /// Why @a pattern is no valid regular expression, empty when it is

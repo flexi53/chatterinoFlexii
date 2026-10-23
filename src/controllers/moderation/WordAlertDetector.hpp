@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "util/SimilarSentence.hpp"
+
 #include "controllers/moderation/StepEscalation.hpp"
 
 #include <QDateTime>
@@ -51,6 +53,11 @@ public:
         /// What this word alone offers, empty where it follows the steps
         /// set for all of them
         std::vector<int> steps;
+        /// ChattiFlexii: for a sentence, what also finds it put otherwise -
+        /// its words that matter, most of them in any order. Not for a
+        /// single word, which the pattern finds however it is written.
+        std::optional<similarsentence::Similar> similar;
+        bool variants = true;
     };
 
     /// A word of the list found in a message
@@ -74,7 +81,8 @@ public:
     /// empty ones.
     static std::vector<Watched> parseWords(const QString &text,
                                            bool variants = true,
-                                           bool wholeWord = true);
+                                           bool wholeWord = true,
+                                           bool similar = false);
 
     /// Writes the list back the way parseWords reads it
     static QString writeWords(const std::vector<Watched> &list);

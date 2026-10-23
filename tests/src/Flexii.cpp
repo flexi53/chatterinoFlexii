@@ -1233,6 +1233,41 @@ TEST(FlexiiWordAlert, AWordIsFoundHoweverItIsWritten)
     EXPECT_TRUE(wordIn("hallo zusammen", list).isEmpty());
 }
 
+TEST(FlexiiWordAlert, ASentenceIsFoundPutOtherwise)
+{
+    const auto list = WordAlertDetector::parseWords(
+        "Ich bin gerade live auf Twitch = bann\nWer mir folgt folg ich "
+        "zurück\nsybau = 10m",
+        true, true, true);
+    ASSERT_EQ(list.size(), 3U);
+    EXPECT_TRUE(list[0].similar.has_value());
+    EXPECT_FALSE(list[2].similar.has_value());  // a single word stays as is
+
+    // As written still first, however written
+    auto match = WordAlertDetector::find("ich bin gerade live auf twitch", list);
+    ASSERT_TRUE(match.has_value());
+    EXPECT_EQ(match->word, "Ich bin gerade live auf Twitch");
+
+    // Put otherwise
+    match = WordAlertDetector::find("bin jetzt LIVE auf twitch kommt rein",
+                                    list);
+    ASSERT_TRUE(match.has_value());
+    EXPECT_EQ(match->word, "Ich bin gerade live auf Twitch");
+    EXPECT_EQ(match->steps, std::vector<int>{0});  // bann
+
+    match = WordAlertDetector::find("folgt mir, ich folge zurück", list);
+    ASSERT_TRUE(match.has_value());
+    EXPECT_EQ(match->word, "Wer mir folgt folg ich zurück");
+
+    EXPECT_FALSE(WordAlertDetector::find("bin gleich wieder da", list));
+    EXPECT_FALSE(WordAlertDetector::find("twitch ist cool", list));
+
+    // Switched off, only as written
+    const auto exact = WordAlertDetector::parseWords(
+        "Ich bin gerade live auf Twitch", true, true, false);
+    EXPECT_FALSE(WordAlertDetector::find("bin jetzt live auf twitch", exact));
+}
+
 TEST(FlexiiWordAlert, TheAlertLearnsHowItWasWritten)
 {
     const auto list = WordAlertDetector::parseWords("felix");

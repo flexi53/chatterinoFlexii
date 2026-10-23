@@ -925,6 +925,16 @@ ModAssistantPage::ModAssistantPage(Part part)
             show();
         });
         words->addWidget(wholeWord);
+
+        auto *similar = this->createCheckBox(
+            "Sätze auch anders formuliert finden",
+            getSettings()->wordAlertSimilar,
+            "Für Zeilen mit mehreren Wörtern: Füllwörter wie „ich“, „bin“, "
+            "„auf“ zählen nicht, die übrigen Wörter auf ihren Stamm "
+            "gekürzt - die meisten davon in beliebiger Reihenfolge reichen. "
+            "„Ich bin gerade live auf Twitch“ findet so auch „bin jetzt live "
+            "auf twitch“. Einzelne Wörter bleiben, wie sie sind.");
+        words->addWidget(similar);
     }
 
     addHeading(words, "Stufen");

@@ -754,6 +754,8 @@ set(SOURCE_FILES
         util/SignalListener.hpp
         util/ProfileSync.cpp
         util/ProfileSync.hpp
+        util/SimilarSentence.cpp
+        util/SimilarSentence.hpp
         util/SpellingVariants.cpp
         util/SpellingVariants.hpp
         util/StreamLink.cpp

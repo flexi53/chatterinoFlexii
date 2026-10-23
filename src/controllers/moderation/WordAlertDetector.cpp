@@ -76,7 +76,7 @@ void WordAlertDetector::setEnabled(const QString &channel, bool enabled)
 }
 
 std::vector<WordAlertDetector::Watched> WordAlertDetector::parseWords(
-    const QString &text, bool variants, bool wholeWord)
+    const QString &text, bool variants, bool wholeWord, bool similar)
 {
     spelling::Options options{
         .leet = variants,
@@ -120,11 +120,23 @@ std::vector<WordAlertDetector::Watched> WordAlertDetector::parseWords(
         {
             continue;
         }
-        words.push_back({
+        Watched watched{
             .word = word,
             .pattern = compiled,
             .steps = ownSteps,
-        });
+            .variants = variants,
+        };
+        // A sentence - two words that matter or more - is found put
+        // otherwise as well
+        if (similar)
+        {
+            auto loose = similarsentence::of(word, variants);
+            if (loose.words.size() >= 2)
+            {
+                watched.similar = std::move(loose);
+            }
+        }
+        words.push_back(std::move(watched));
     }
     return words;
 }
@@ -192,20 +204,24 @@ const std::vector<WordAlertDetector::Watched> &WordAlertDetector::words()
     static QString builtFrom;
     static bool builtVariants = false;
     static bool builtWholeWord = false;
+    static bool builtSimilar = false;
     static std::vector<Watched> built;
 
     const auto *settings = getSettings();
     const auto text = settings->wordAlertWords.getValue();
     const auto variants = settings->wordAlertVariants.getValue();
     const auto wholeWord = settings->wordAlertWholeWord.getValue();
+    const auto similar = settings->wordAlertSimilar.getValue();
 
     if (text != builtFrom || variants != builtVariants ||
-        wholeWord != builtWholeWord || (built.empty() && !text.isEmpty()))
+        wholeWord != builtWholeWord || similar != builtSimilar ||
+        (built.empty() && !text.isEmpty()))
     {
-        built = parseWords(text, variants, wholeWord);
+        built = parseWords(text, variants, wholeWord, similar);
         builtFrom = text;
         builtVariants = variants;
         builtWholeWord = wholeWord;
+        builtSimilar = similar;
     }
     return built;
 }
@@ -221,6 +237,24 @@ std::optional<WordAlertDetector::Match> WordAlertDetector::find(
             return Match{
                 .word = watched.word,
                 .asWritten = match.captured().trimmed(),
+                .steps = watched.steps,
+            };
+        }
+    }
+    // ChattiFlexii: no word found as written - then the sentences put
+    // otherwise, after every exact one had its turn
+    for (const auto &watched : list)
+    {
+        if (!watched.similar)
+        {
+            continue;
+        }
+        if (const auto found = similarsentence::find(*watched.similar, text,
+                                                     watched.variants))
+        {
+            return Match{
+                .word = watched.word,
+                .asWritten = found->join(u' '),
                 .steps = watched.steps,
             };
         }

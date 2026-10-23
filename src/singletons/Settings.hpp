@@ -549,6 +549,9 @@ public:
     BoolSetting wordAlertVariants = {"/moderation/wordAlert/variants", true};
     /// Whether a word only counts where it stands on its own
     BoolSetting wordAlertWholeWord = {"/moderation/wordAlert/wholeWord", true};
+    /// ChattiFlexii: a sentence on the list is also found put otherwise -
+    /// most of its words that matter, in any order
+    BoolSetting wordAlertSimilar = {"/moderation/wordAlert/similar", true};
     /// What the word alert offers, one step further each time
     QStringSetting wordAlertSteps = {"/moderation/wordAlert/steps",
                                      "5m, 10m, 30m, 1h, 1d"};
