@@ -57,6 +57,19 @@ protected:
     void themeChangedEvent() override;
     void scaleChangedEvent(float scale) override;
     void windowDeactivationEvent() override;
+    void moveEvent(QMoveEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+
+public:
+    /// ChattiFlexii: opens it where it was last moved to, or at @a cursor -
+    /// offset by @a offset - until it was
+    void showAt(QPoint cursor, QPoint offset = {});
+
+private:
+    /// The size it was given by hand, or the size its content needs
+    void fitSize();
+    /// Geometry changed by the program, not by hand, is not kept
+    bool placing_ = false;
 
 private:
     void installEvents();

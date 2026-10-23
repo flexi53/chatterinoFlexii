@@ -3439,9 +3439,7 @@ void ChannelView::showUserInfoPopup(const QString &userName,
     userPopup->setData(userName, contextChannel, openingChannel);
 
     QPoint offset(userPopup->width() / 3, userPopup->height() / 5);
-    userPopup->moveTo(QCursor::pos() - offset,
-                      widgets::BoundsChecking::CursorPosition);
-    userPopup->show();
+    userPopup->showAt(QCursor::pos(), offset);
 }
 
 bool ChannelView::mayContainMessage(const MessagePtr &message)

@@ -828,8 +828,7 @@ QString openUsercard(const CommandContext &ctx)
     auto *userPopup =
         new UserInfoPopup(getSettings()->autoCloseUserPopup, currentSplit);
     userPopup->setData(userName, channel);
-    userPopup->moveTo(QCursor::pos(), widgets::BoundsChecking::CursorPosition);
-    userPopup->show();
+    userPopup->showAt(QCursor::pos());
     return "";
 }
 

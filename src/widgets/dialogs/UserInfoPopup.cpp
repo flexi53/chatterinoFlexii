@@ -64,6 +64,8 @@
 #include <QButtonGroup>
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QGuiApplication>
+#include <QSizeGrip>
 #include <QDir>
 #include <QFile>
 #include <QHBoxLayout>
@@ -1154,12 +1156,10 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
         });
     }
 
-    // size grip
-    if (closeAutomatically)
-    {
-        layers->addWidget(new InvisibleSizeGrip(this), 0, 0,
-                          Qt::AlignRight | Qt::AlignBottom);
-    }
+    // size grip - ChattiFlexii: to be seen and grabbed, as on the other
+    // windows, and its size is kept
+    layers->addWidget(new QSizeGrip(this), 0, 0,
+                      Qt::AlignRight | Qt::AlignBottom);
 
     this->installEvents();
     this->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Policy::Ignored);
@@ -1181,12 +1181,74 @@ void UserInfoPopup::scaleChangedEvent(float /*scale*/)
     this->themeChangedEvent();
 
     QTimer::singleShot(20, this, [this] {
+        // ChattiFlexii: the size given by hand, else as small as the
+        // content allows
+        const QSize kept(getSettings()->usercardWidth.getValue(),
+                         getSettings()->usercardHeight.getValue());
         auto geo = this->geometry();
-        geo.setWidth(10);
-        geo.setHeight(10);
+        geo.setSize(kept.isEmpty() ? QSize(10, 10) : kept);
 
+        this->placing_ = true;
         this->setGeometry(geo);
+        this->placing_ = false;
     });
+}
+
+void UserInfoPopup::fitSize()
+{
+    const QSize kept(getSettings()->usercardWidth.getValue(),
+                     getSettings()->usercardHeight.getValue());
+    this->placing_ = true;
+    if (kept.isEmpty())
+    {
+        this->adjustSize();
+    }
+    else
+    {
+        this->resize(kept.expandedTo(this->minimumSizeHint()));
+    }
+    this->placing_ = false;
+}
+
+void UserInfoPopup::showAt(QPoint cursor, QPoint offset)
+{
+    this->placing_ = true;
+    if (getSettings()->usercardPositionSaved)
+    {
+        this->moveTo(QPoint(getSettings()->usercardX.getValue(),
+                            getSettings()->usercardY.getValue()),
+                     widgets::BoundsChecking::DesiredPosition);
+    }
+    else
+    {
+        this->moveTo(cursor - offset, widgets::BoundsChecking::CursorPosition);
+    }
+    this->show();
+    this->placing_ = false;
+}
+
+void UserInfoPopup::moveEvent(QMoveEvent *event)
+{
+    DraggablePopup::moveEvent(event);
+    // Moved by hand - dragged by its title or anywhere in it
+    if (this->isVisible() && !this->placing_)
+    {
+        getSettings()->usercardX.setValue(this->x());
+        getSettings()->usercardY.setValue(this->y());
+        getSettings()->usercardPositionSaved.setValue(true);
+    }
+}
+
+void UserInfoPopup::resizeEvent(QResizeEvent *event)
+{
+    DraggablePopup::resizeEvent(event);
+    // Made bigger or smaller by hand, with the grip or the edge
+    if (this->isVisible() && !this->placing_ &&
+        QGuiApplication::mouseButtons() != Qt::NoButton)
+    {
+        getSettings()->usercardWidth.setValue(this->width());
+        getSettings()->usercardHeight.setValue(this->height());
+    }
 }
 
 void UserInfoPopup::windowDeactivationEvent()
@@ -1605,7 +1667,7 @@ void UserInfoPopup::updateLatestMessages()
     this->ui_.noMessagesLabel->setVisible(!hasMessages);
 
     // shrink dialog in case ChannelView goes from visible to hidden
-    this->adjustSize();
+    this->fitSize();
 
     this->refreshConnection_ =
         std::make_unique<pajlada::Signals::ScopedConnection>(

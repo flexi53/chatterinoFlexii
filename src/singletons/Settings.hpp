@@ -827,6 +827,14 @@ public:
     FloatSetting mouseScrollMultiplier = {"/behaviour/mouseScrollMultiplier",
                                           1.0};
     BoolSetting autoCloseUserPopup = {"/behaviour/autoCloseUserPopup", true};
+    /// ChattiFlexii: the size and place the user card was last given by
+    /// hand - it opens there from then on, as the other windows do
+    IntSetting usercardWidth = {"/behaviour/usercard/width", 0};
+    IntSetting usercardHeight = {"/behaviour/usercard/height", 0};
+    BoolSetting usercardPositionSaved = {"/behaviour/usercard/positionSaved",
+                                         false};
+    IntSetting usercardX = {"/behaviour/usercard/x", 0};
+    IntSetting usercardY = {"/behaviour/usercard/y", 0};
     BoolSetting autoCloseThreadPopup = {"/behaviour/autoCloseThreadPopup",
                                         false};
 
