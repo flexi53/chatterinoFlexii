@@ -38,6 +38,12 @@ public:
         QString channel;
         /// Kind::Chat: a regular expression the message has to match
         QString pattern;
+        /// Kind::Chat: the plain words the pattern is built from - empty
+        /// where the pattern was written as a regular expression
+        QString text;
+        /// ... and whether those words are found however they are written,
+        /// as highlights find them: w4nn, waaann, wаnn with a Cyrillic а
+        bool variants = false;
         /// Kind::Gift and Kind::Raid: from how many subs or viewers on.
         /// Of several matching rules the one with the highest wins.
         int minCount = 1;
@@ -96,10 +102,13 @@ public:
     static QString fill(const QString &reply, const Event &event);
 
     /// A pattern from plain text: "was baust du" matches those words in a
-    /// row, whatever case, spaces or punctuation between them, but not
-    /// inside other words; commas part several phrases, any one counts.
-    /// Empty when there is nothing to match.
-    static QString patternFromText(const QString &text);
+    /// row, whatever case, spaces or punctuation between them - punctuation
+    /// typed in the text counts for nothing, so "wann stream?" also finds
+    /// "wann stream" - but not inside other words. Commas part several
+    /// phrases, any one counts; "wann & stream" wants both in any order;
+    /// "bau*" also finds baust and baut. With @a variants the words are
+    /// found however they are written. Empty when there is nothing to match.
+    static QString patternFromText(const QString &text, bool variants = false);
 
     /// Why @a pattern is no valid regular expression, empty when it is
     static QString problemWith(const QString &pattern);

@@ -10,6 +10,7 @@
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "singletons/Settings.hpp"
+#include "util/SpellingVariants.hpp"
 #include "util/Advanced.hpp"
 
 #include <QJsonArray>
@@ -185,6 +186,69 @@ void AutoMessages::setOn(const QString &channel, bool on)
     getSettings()->autoMessagesChannels = channels.join(u';');
 }
 
+namespace {
+
+/// The words a pattern of the first way of building was made from: phrases
+/// as "(?<!\w)(?:a[\s,.!?]+b|c)(?!\w)", each word escaped - empty for any
+/// other pattern, which stays as it was written
+QString wordsOfOldPattern(const QString &pattern)
+{
+    static const QString head = QStringLiteral(R"((?<!\w)(?:)");
+    static const QString tail = QStringLiteral(R"()(?!\w))");
+    static const QString gap = QStringLiteral(R"([\s,.!?]+)");
+    if (!pattern.startsWith(head) || !pattern.endsWith(tail))
+    {
+        return {};
+    }
+    const auto inner = pattern.mid(head.size(),
+                                   pattern.size() - head.size() - tail.size());
+
+    QStringList phrases;
+    QString phrase;
+    QString word;
+    QStringList words;
+    const auto endWord = [&] {
+        if (!word.isEmpty())
+        {
+            words.append(word);
+            word.clear();
+        }
+    };
+    for (qsizetype i = 0; i < inner.size(); ++i)
+    {
+        const auto c = inner.at(i);
+        if (c == u'\\' && i + 1 < inner.size())
+        {
+            word += inner.at(++i);  // escaped - plain text
+        }
+        else if (inner.mid(i, gap.size()) == gap)
+        {
+            endWord();
+            i += gap.size() - 1;
+        }
+        else if (c == u'|')
+        {
+            endWord();
+            phrases.append(words.join(u' '));
+            words.clear();
+        }
+        else if (c.isLetterOrNumber() || c == u'_')
+        {
+            word += c;
+        }
+        else
+        {
+            return {};  // something the builder never wrote
+        }
+    }
+    endWord();
+    phrases.append(words.join(u' '));
+    phrases.removeAll(QString());
+    return phrases.join(QStringLiteral(", "));
+}
+
+}  // namespace
+
 std::vector<AutoMessages::Rule> AutoMessages::read(const QString &json)
 {
     std::vector<Rule> rules;
@@ -197,6 +261,21 @@ std::vector<AutoMessages::Rule> AutoMessages::read(const QString &json)
         rule.kind = kindOf(o.value("kind").toString());
         rule.channel = o.value("channel").toString().trimmed().toLower();
         rule.pattern = o.value("pattern").toString();
+        rule.text = o.value("text").toString();
+        rule.variants = o.value("variants").toBool(false);
+        // ChattiFlexii: a pattern the first way of building made from words
+        // is turned back into them, so it is found the new way - a question
+        // mark typed then no longer has to be in the message
+        if (rule.text.trimmed().isEmpty())
+        {
+            rule.text = wordsOfOldPattern(rule.pattern);
+        }
+        // Built anew from the words, so a better way of building reaches
+        // the rules written before it
+        if (!rule.text.trimmed().isEmpty())
+        {
+            rule.pattern = patternFromText(rule.text, rule.variants);
+        }
         rule.minCount = std::max(1, o.value("minCount").toInt(1));
         for (const auto &reply : o.value("replies").toArray())
         {
@@ -223,7 +302,7 @@ QString AutoMessages::write(const std::vector<Rule> &rules)
         {
             replies.append(reply);
         }
-        array.append(QJsonObject{
+        QJsonObject object{
             {"enabled", rule.enabled},
             {"kind", keyOf(rule.kind)},
             {"channel", rule.channel.trimmed().toLower()},
@@ -233,7 +312,13 @@ QString AutoMessages::write(const std::vector<Rule> &rules)
             {"delayMin", rule.delayMin},
             {"delayMax", rule.delayMax},
             {"cooldown", rule.cooldown},
-        });
+        };
+        if (!rule.text.trimmed().isEmpty())
+        {
+            object.insert("text", rule.text);
+            object.insert("variants", rule.variants);
+        }
+        array.append(object);
     }
     return QString::fromUtf8(
         QJsonDocument(array).toJson(QJsonDocument::Compact));
@@ -317,28 +402,81 @@ QString AutoMessages::fill(const QString &reply, const Event &event)
     return out;
 }
 
-QString AutoMessages::patternFromText(const QString &text)
+QString AutoMessages::patternFromText(const QString &text, bool variants)
 {
-    static const QRegularExpression space(R"(\s+)");
-    QStringList phrases;
-    for (const auto &phrase : text.split(u','))
-    {
-        QStringList words;
-        for (const auto &word : phrase.split(space, Qt::SkipEmptyParts))
+    // Letters and digits make the words; everything else - spaces,
+    // punctuation, signs - only parts them, so it matters neither in the
+    // text nor in the message
+    static const QRegularExpression notWord(QStringLiteral(R"([^\p{L}\p{N}*]+)"),
+                                            QRegularExpression::UseUnicodePropertiesOption);
+    static const QString between = QStringLiteral(R"([^\p{L}\p{N}]+)");
+    static const QString inWord = QStringLiteral(R"([\p{L}\p{N}]*)");
+    static const QString before = QStringLiteral(R"((?<![\p{L}\p{N}]))");
+    static const QString after = QStringLiteral(R"((?![\p{L}\p{N}]))");
+
+    spelling::Options options;
+    options.separated = false;  // w a n n would find too much in chat
+
+    const auto word = [&](const QString &raw) {
+        // bau* - the star stands for whatever letters follow
+        QStringList pieces;
+        for (const auto &piece : raw.split(u'*'))
         {
-            words.append(QRegularExpression::escape(word));
+            pieces.append(piece.isEmpty() ? QString()
+                          : variants ? spelling::wordOnly(piece, options)
+                                     : QRegularExpression::escape(piece));
         }
-        if (!words.isEmpty())
+        return pieces.join(inWord);
+    };
+    const auto phrase = [&](const QString &raw) -> QString {
+        QStringList words;
+        for (const auto &part : raw.split(notWord, Qt::SkipEmptyParts))
         {
-            phrases.append(words.join(R"([\s,.!?]+)"));
+            if (!part.contains(QRegularExpression(QStringLiteral(R"([^*])"))))
+            {
+                continue;  // a star alone is no word
+            }
+            words.append(word(part));
+        }
+        if (words.isEmpty())
+        {
+            return {};
+        }
+        return before + words.join(between) + after;
+    };
+
+    QStringList alternatives;
+    for (const auto &alternative : text.split(u','))
+    {
+        // wann & stream - each part somewhere in the message, in any order
+        QStringList parts;
+        for (const auto &part : alternative.split(u'&'))
+        {
+            const auto built = phrase(part);
+            if (!built.isEmpty())
+            {
+                parts.append(built);
+            }
+        }
+        if (parts.size() == 1)
+        {
+            alternatives.append(parts.first());
+        }
+        else if (parts.size() > 1)
+        {
+            QString all = QStringLiteral("^");
+            for (const auto &part : parts)
+            {
+                all += QStringLiteral(R"((?=[\s\S]*?%1))").arg(part);
+            }
+            alternatives.append(all);
         }
     }
-    if (phrases.isEmpty())
+    if (alternatives.isEmpty())
     {
         return {};
     }
-    // Not \b: that fails before a word starting with ! or ?
-    return QStringLiteral(R"((?<!\w)(?:%1)(?!\w))").arg(phrases.join(u'|'));
+    return QStringLiteral("(?:%1)").arg(alternatives.join(u'|'));
 }
 
 QString AutoMessages::problemWith(const QString &pattern)

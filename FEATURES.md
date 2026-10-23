@@ -261,11 +261,18 @@ when something happens in a channel:
   highest threshold answers, so `ab 1`, `ab 10` and `ab 50` can each say
   something else. A gift of ten subs is one event, not eleven.
 - **Sub**, **Resub**, **Raid** from so many viewers on
-- A **chat message** matching a regular expression, as in Fossabot (case
-  does not matter); the field says at once whether the pattern holds. Or
-  just type the words - `was baust du, was machst du` - and the pattern is
-  built as you type: those words in a row, spaces and punctuation between
-  them free, not inside other words, a comma for each other phrase
+- A **chat message**, recognised one of two ways, picked per rule:
+  - **Wörter** - just type them: `wann stream?` finds "wann stream",
+    "Wann Stream?!" and "hey, wann... stream" - case and punctuation do not
+    matter, inside other words it does not count. `,` parts alternatives,
+    `&` wants every part in any order (`wann & stream`), `*` ends a word
+    any way (`bau*` finds baust, baut). A switch finds the words however
+    they are written, as highlights do (`w4nn`, `waaann`). The words are
+    kept with the rule, so they are there to change next time; rules the
+    first builder made are turned back into their words
+  - **Regex** - a regular expression, as in Fossabot (case does not matter)
+  - The field says at once whether the pattern holds, and whether the test
+    message below is recognised, while it is typed
 - The answer takes `{user}` (or just `username`: who wrote the message or
   gave the subs), `{anzahl}`, `{monate}` and `{kanal}` -
   `Kussdigga {anzahl}` says `Kussdigga 10`. Several answers, one per line,

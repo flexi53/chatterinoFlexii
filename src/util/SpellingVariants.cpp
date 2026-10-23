@@ -224,6 +224,11 @@ QString pattern(const QString &text, const Options &options)
     return result;
 }
 
+QString wordOnly(const QString &word, const Options &options)
+{
+    return wordPattern(word.toLower(), options);
+}
+
 QRegularExpression compile(const QString &pattern)
 {
     return QRegularExpression(pattern,

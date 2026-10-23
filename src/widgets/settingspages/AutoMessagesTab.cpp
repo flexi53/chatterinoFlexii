@@ -17,6 +17,7 @@
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QTimer>
@@ -49,7 +50,10 @@ QString titleOf(const AutoMessages::Rule &rule)
     }
     else if (rule.kind == Kind::Chat)
     {
-        what = QStringLiteral("Chat: %1").arg(rule.pattern);
+        // The words where there are some - a regex reads badly in a list
+        what = QStringLiteral("Chat: %1")
+                   .arg(rule.text.trimmed().isEmpty() ? rule.pattern
+                                                      : rule.text.trimmed());
     }
     const auto where =
         rule.channel.isEmpty() ? QStringLiteral("alle Kanäle") : rule.channel;
@@ -230,16 +234,39 @@ AutoMessagesTab::AutoMessagesTab()
         this->patternRow_ = new QWidget;
         auto *box = new QVBoxLayout(this->patternRow_);
         box->setContentsMargins(0, 0, 0, 0);
+        this->patternMode_ = new QComboBox;
+        this->patternMode_->addItem("Wörter - einfach hinschreiben");
+        this->patternMode_->addItem("Regex - für Fortgeschrittene");
+        box->addWidget(this->patternMode_);
+
+        this->simpleBox_ = new QWidget;
+        auto *simple = new QVBoxLayout(this->simpleBox_);
+        simple->setContentsMargins(0, 0, 0, 0);
         this->fromText_ = new QLineEdit;
         this->fromText_->setPlaceholderText(
-            "Einfach Text, z. B. was baust du, was machst du");
+            "z. B. wann stream, wann & live, was bau*");
         this->fromText_->setToolTip(
-            "Schreib die Wörter, auf die geantwortet werden soll - das Regex\n"
-            "darunter entsteht beim Tippen von selbst. Komma = mehrere Sätze,\n"
-            "einer davon reicht. Groß-/Kleinschreibung, Leerzeichen und\n"
-            "Satzzeichen dazwischen sind egal, mitten in anderen Wörtern zählt\n"
-            "es nicht.");
-        box->addWidget(this->fromText_);
+            "Die Wörter, auf die geantwortet werden soll. Groß-/Klein-\n"
+            "schreibung und Satzzeichen sind egal - „wann stream?“ trifft\n"
+            "auch „Wann Stream“ -, mitten in anderen Wörtern zählt es nicht.\n"
+            "\n"
+            ",  trennt Alternativen: wann stream, wann live\n"
+            "&  alle Teile, egal in welcher Reihenfolge: wann & stream\n"
+            "*  am Wortende: bau* findet bau, baust, baut, bauen");
+        simple->addWidget(this->fromText_);
+        auto *help = new QLabel(
+            "<small>Satzzeichen egal · <b>,</b> oder · <b>&amp;</b> alle, "
+            "Reihenfolge egal · <b>*</b> beliebiges Wortende</small>");
+        help->setTextFormat(Qt::RichText);
+        simple->addWidget(help);
+        this->variants_ =
+            new QCheckBox("Auch anders geschrieben finden (w4nn, waaann)");
+        this->variants_->setToolTip(
+            "Wie bei den Highlights: Zahlen und Zeichen statt Buchstaben,\n"
+            "gedehnte Buchstaben und gleich aussehende aus anderen Alphabeten.");
+        simple->addWidget(this->variants_);
+        box->addWidget(this->simpleBox_);
+
         this->pattern_ = new QLineEdit;
         this->pattern_->setPlaceholderText(R"(\bwann\s+stream\b)");
         this->pattern_->setToolTip(
@@ -250,8 +277,9 @@ AutoMessagesTab::AutoMessagesTab()
         box->addWidget(this->pattern_);
         this->patternStatus_ = new QLabel;
         this->patternStatus_->setWordWrap(true);
+        this->patternStatus_->setTextFormat(Qt::RichText);
         box->addWidget(this->patternStatus_);
-        form->addRow("Text oder\nMuster (Regex)", this->patternRow_);
+        form->addRow("Erkennen", this->patternRow_);
     }
     {
         this->count_ = new QSpinBox;
@@ -345,14 +373,30 @@ AutoMessagesTab::AutoMessagesTab()
                      changed);
     QObject::connect(this->channel_, &QLineEdit::textChanged, this, changed);
     QObject::connect(this->pattern_, &QLineEdit::textChanged, this, changed);
-    QObject::connect(this->fromText_, &QLineEdit::textChanged, this,
-                     [this](const QString &text) {
-                         if (!this->filling_)
+    QObject::connect(this->fromText_, &QLineEdit::textChanged, this, changed);
+    QObject::connect(this->variants_, &QCheckBox::toggled, this, changed);
+    QObject::connect(this->patternMode_, &QComboBox::currentIndexChanged, this,
+                     [this](int mode) {
+                         if (this->filling_)
                          {
-                             this->pattern_->setText(
-                                 AutoMessages::patternFromText(text));
+                             return;
                          }
+                         // To a regex: what the words built is where to go
+                         // on from. Back to words: they start empty, as a
+                         // regex cannot be turned into words.
+                         if (mode == 1)
+                         {
+                             this->filling_ = true;
+                             this->fromText_->clear();
+                             this->filling_ = false;
+                         }
+                         this->simpleBox_->setVisible(mode == 0);
+                         this->pattern_->setReadOnly(mode == 0);
+                         this->takeFields();
                      });
+    QObject::connect(this->testText_, &QLineEdit::textChanged, this, [this] {
+        this->showPatternState();
+    });
     QObject::connect(this->count_, &QSpinBox::valueChanged, this, changed);
     QObject::connect(this->replies_, &QPlainTextEdit::textChanged, this,
                      changed);
@@ -411,7 +455,14 @@ void AutoMessagesTab::showRule()
     this->kind_->setCurrentIndex(
         this->kind_->findData(static_cast<int>(rule.kind)));
     this->channel_->setText(rule.channel);
-    this->fromText_->clear();
+    // Words where the rule has them - and for a new one, which has neither
+    const bool simple = !rule.text.trimmed().isEmpty() ||
+                        rule.pattern.trimmed().isEmpty();
+    this->patternMode_->setCurrentIndex(simple ? 0 : 1);
+    this->simpleBox_->setVisible(simple);
+    this->pattern_->setReadOnly(simple);
+    this->fromText_->setText(rule.text);
+    this->variants_->setChecked(rule.variants);
     this->pattern_->setText(rule.pattern);
     this->count_->setValue(rule.minCount);
     this->replies_->setPlainText(rule.replies.join('\n'));
@@ -432,13 +483,51 @@ void AutoMessagesTab::showRule()
     this->testCount_->setVisible(counted);
     this->testResult_->clear();
 
-    const auto problem =
-        chat ? AutoMessages::problemWith(rule.pattern) : QString();
-    this->patternStatus_->setText(
-        problem.isEmpty()
-            ? QStringLiteral("Muster sitzt.")
-            : QStringLiteral("<span style=\"color:#ffaa00\">%1</span>")
-                  .arg(problem.toHtmlEscaped()));
+    this->showPatternState();
+}
+
+void AutoMessagesTab::showPatternState()
+{
+    if (this->current_ < 0 ||
+        this->current_ >= static_cast<int>(this->rules_.size()))
+    {
+        return;
+    }
+    const auto &rule = this->rules_[this->current_];
+    if (rule.kind != Kind::Chat)
+    {
+        this->patternStatus_->clear();
+        return;
+    }
+    const auto problem = AutoMessages::problemWith(rule.pattern);
+    if (!problem.isEmpty())
+    {
+        this->patternStatus_->setText(
+            QStringLiteral("<span style=\"color:#ffaa00\">%1</span>")
+                .arg(problem.toHtmlEscaped()));
+        return;
+    }
+    // ChattiFlexii: the test message below, tried against this rule as it
+    // is typed - no need to press Testen to see whether it is found
+    const auto sample = this->testText_->text();
+    QString line = QStringLiteral("Muster sitzt.");
+    if (!sample.trimmed().isEmpty())
+    {
+        const QRegularExpression regex(
+            rule.pattern, QRegularExpression::CaseInsensitiveOption |
+                              QRegularExpression::UseUnicodePropertiesOption);
+        line += regex.match(sample).hasMatch()
+                    ? QStringLiteral(" <span style=\"color:#3ecf8e\">✓ Die "
+                                     "Test-Nachricht wird erkannt.</span>")
+                    : QStringLiteral(" <span style=\"color:#ffaa00\">✗ Die "
+                                     "Test-Nachricht wird nicht erkannt.</span>");
+    }
+    else
+    {
+        line += QStringLiteral(" Unten eine Test-Nachricht eintippen, um es "
+                               "auszuprobieren.");
+    }
+    this->patternStatus_->setText(line);
 }
 
 void AutoMessagesTab::takeFields()
@@ -453,7 +542,21 @@ void AutoMessagesTab::takeFields()
     rule.enabled = this->ruleOn_->isChecked();
     rule.kind = static_cast<Kind>(this->kind_->currentData().toInt());
     rule.channel = this->channel_->text().trimmed().toLower();
-    rule.pattern = this->pattern_->text();
+    if (this->patternMode_->currentIndex() == 0)
+    {
+        // Built from the words - shown below them, as a regex to go on from
+        rule.text = this->fromText_->text();
+        rule.variants = this->variants_->isChecked();
+        rule.pattern = AutoMessages::patternFromText(rule.text, rule.variants);
+        const QSignalBlocker blocker(this->pattern_);
+        this->pattern_->setText(rule.pattern);
+    }
+    else
+    {
+        rule.text.clear();
+        rule.variants = false;
+        rule.pattern = this->pattern_->text();
+    }
     rule.minCount = this->count_->value();
     rule.replies.clear();
     for (const auto &line : this->replies_->toPlainText().split('\n'))
@@ -481,12 +584,7 @@ void AutoMessagesTab::takeFields()
     }
     else if (rule.kind == Kind::Chat)
     {
-        const auto problem = AutoMessages::problemWith(rule.pattern);
-        this->patternStatus_->setText(
-            problem.isEmpty()
-                ? QStringLiteral("Muster sitzt.")
-                : QStringLiteral("<span style=\"color:#ffaa00\">%1</span>")
-                      .arg(problem.toHtmlEscaped()));
+        this->showPatternState();
     }
     this->save();
 }

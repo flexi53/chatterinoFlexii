@@ -40,6 +40,8 @@ private:
     void takeFields();
     void save();
     void showTest();
+    /// Whether the pattern holds, and whether the test message matches it
+    void showPatternState();
 
     std::vector<AutoMessages::Rule> rules_;
     int current_ = -1;
@@ -57,7 +59,12 @@ private:
     QComboBox *kind_{};
     QLineEdit *channel_{};
     QWidget *patternRow_{};
+    /// ChattiFlexii: plain words or a regular expression - each rule is one
+    /// or the other
+    QComboBox *patternMode_{};
+    QWidget *simpleBox_{};
     QLineEdit *fromText_{};
+    QCheckBox *variants_{};
     QLineEdit *pattern_{};
     QLabel *patternStatus_{};
     QWidget *countRow_{};

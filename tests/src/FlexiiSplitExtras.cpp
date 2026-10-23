@@ -3298,6 +3298,62 @@ TEST(FlexiiAutoMessages, PatternFromPlainText)
     EXPECT_FALSE(QRegularExpression(plus).match("cxx neu").hasMatch());
 
     EXPECT_TRUE(AutoMessages::patternFromText(" , ").isEmpty());
+
+    // Punctuation typed in the words counts for nothing - a question finds
+    // the same question without its question mark
+    const auto question = AutoMessages::patternFromText("wann stream?");
+    const auto found = [](const QString &pattern, const QString &message) {
+        return QRegularExpression(
+                   pattern, QRegularExpression::CaseInsensitiveOption |
+                                QRegularExpression::UseUnicodePropertiesOption)
+            .match(message)
+            .hasMatch();
+    };
+    EXPECT_TRUE(found(question, "wann stream"));
+    EXPECT_TRUE(found(question, "Wann Stream?!"));
+    EXPECT_TRUE(found(question, "hey, wann... stream heute"));
+    EXPECT_FALSE(found(question, "wanna stream"));
+
+    // & wants every part, in any order
+    const auto both = AutoMessages::patternFromText("wann & stream");
+    EXPECT_TRUE(found(both, "stream heute? wann denn"));
+    EXPECT_FALSE(found(both, "wann denn"));
+
+    // * stands for the rest of the word
+    const auto star = AutoMessages::patternFromText("was bau* du");
+    EXPECT_TRUE(found(star, "was baust du"));
+    EXPECT_TRUE(found(star, "was bau du"));
+    EXPECT_FALSE(found(star, "was kaust du"));
+
+    // However it is written, if asked for
+    const auto loose = AutoMessages::patternFromText("wann stream", true);
+    EXPECT_TRUE(found(loose, "w4nn str3am"));
+    EXPECT_TRUE(found(loose, "waaann stream"));
+    EXPECT_FALSE(found(AutoMessages::patternFromText("wann stream"),
+                       "w4nn str3am"));
+
+    // The words are kept with the rule and the pattern built from them
+    auto kept = autoRule(Kind::Chat, 1, "hi");
+    kept.text = "wann stream?";
+    kept.variants = true;
+    const auto back = AutoMessages::read(AutoMessages::write({kept}));
+    ASSERT_EQ(back.size(), 1U);
+    EXPECT_EQ(back[0].text, "wann stream?");
+    EXPECT_TRUE(back[0].variants);
+    EXPECT_TRUE(found(back[0].pattern, "w4nn stream"));
+
+    // A pattern the first builder made is turned back into its words
+    auto old = autoRule(Kind::Chat, 1, "hi");
+    old.pattern = QStringLiteral(
+        R"((?<!\w)(?:wann[\s,.!?]+stream\?|was[\s,.!?]+baust[\s,.!?]+du)(?!\w))");
+    const auto migrated = AutoMessages::read(AutoMessages::write({old}));
+    ASSERT_EQ(migrated.size(), 1U);
+    EXPECT_EQ(migrated[0].text, "wann stream?, was baust du");
+    EXPECT_TRUE(found(migrated[0].pattern, "wann stream"));
+    // A regex written by hand stays as it is
+    auto own = autoRule(Kind::Chat, 1, "hi");
+    own.pattern = R"(^!discord$)";
+    EXPECT_TRUE(AutoMessages::read(AutoMessages::write({own}))[0].text.isEmpty());
     EXPECT_EQ(AutoMessages::fill("{username} usernames {USER}", event),
               "Tom usernames Tom");
 }

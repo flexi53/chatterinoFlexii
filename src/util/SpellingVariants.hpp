@@ -33,6 +33,11 @@ struct Options {
 /// way highlights are - see compile().
 QString pattern(const QString &text, const Options &options);
 
+/// ChattiFlexii: the part of pattern() for one @a word alone - no name, no
+/// edges - for patterns built of several pieces, as the automatic answers
+/// build them
+QString wordOnly(const QString &word, const Options &options);
+
 /// @a pattern compiled the way a highlight compiles it
 QRegularExpression compile(const QString &pattern);
 
