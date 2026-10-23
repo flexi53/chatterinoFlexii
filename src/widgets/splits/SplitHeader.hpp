@@ -180,6 +180,8 @@ private:
     // states
     QPoint dragStart_{};
     bool dragging_{false};
+    /// ChattiFlexii: where a click on the channel's picture began
+    QPoint pictureClickStart_;
     bool doubleClicked_{false};
     bool menuVisible_{false};
 

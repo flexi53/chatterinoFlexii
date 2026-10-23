@@ -52,6 +52,7 @@
 #include "widgets/TooltipWidget.hpp"
 #include "widgets/Window.hpp"
 
+#include <QDesktopServices>
 #include <QDir>
 #include <QDrag>
 #include <QFileDialog>
@@ -1471,7 +1472,10 @@ void SplitHeader::updatePictures()
                                     });
         }
     }
-    this->channelPicture_->setToolTip(channel->getLocalizedName());
+    this->channelPicture_->setToolTip(
+        channel->getLocalizedName() +
+        QStringLiteral(" - Klick öffnet den Kanal auf Twitch"));
+    this->channelPicture_->setCursor(Qt::PointingHandCursor);
 
     // The cover of what it streams, while it is live
     QString gameId;
@@ -2060,10 +2064,10 @@ bool SplitHeader::eventFilter(QObject *watched, QEvent *event)
     }
 
     // ChattiFlexii: over the title, the preview of the stream - over the
-    // buttons and the curve nothing, they say what they are themselves
+    // buttons, the curve and the two pictures nothing, they say what they
+    // are themselves
     if (watched == this->titleLabel_ || watched == this->statsLabel_ ||
-        watched == this->titleBox_ || watched == this->channelPicture_ ||
-        watched == this->coverPicture_)
+        watched == this->titleBox_)
     {
         if (event->type() == QEvent::Enter)
         {
@@ -2072,6 +2076,43 @@ bool SplitHeader::eventFilter(QObject *watched, QEvent *event)
         else if (event->type() == QEvent::Leave)
         {
             this->hideChannelTooltip();
+        }
+    }
+    else if ((watched == this->channelPicture_ ||
+              watched == this->coverPicture_) &&
+             event->type() == QEvent::Enter)
+    {
+        this->hideChannelTooltip();
+    }
+
+    // ChattiFlexii: a click on the channel's picture opens the channel on
+    // Twitch - a drag that starts on it still moves the split
+    if (watched == this->channelPicture_)
+    {
+        auto *mouse = dynamic_cast<QMouseEvent *>(event);
+        if (event->type() == QEvent::MouseButtonPress && mouse != nullptr &&
+            mouse->button() == Qt::LeftButton)
+        {
+            this->pictureClickStart_ = mouse->globalPosition().toPoint();
+        }
+        else if (event->type() == QEvent::MouseButtonRelease &&
+                 mouse != nullptr && mouse->button() == Qt::LeftButton &&
+                 !this->pictureClickStart_.isNull() &&
+                 distance(this->pictureClickStart_,
+                          mouse->globalPosition().toPoint()) <
+                     5 * this->scale() &&
+                 this->channelPicture_->rect().contains(
+                     mouse->position().toPoint()))
+        {
+            this->pictureClickStart_ = {};
+            this->dragging_ = false;
+            const auto channel = this->split_->getChannel();
+            if (dynamic_cast<TwitchChannel *>(channel.get()) != nullptr)
+            {
+                QDesktopServices::openUrl(QUrl(
+                    QStringLiteral("https://www.twitch.tv/") +
+                    channel->getName().toLower()));
+            }
         }
     }
     return BaseWidget::eventFilter(watched, event);
@@ -2242,17 +2283,8 @@ bool SplitHeader::overTitleArea(QPoint pos) const
         return false;
     }
 
+    // The title alone - the pictures beside it say what they are themselves
     auto area = this->titleBox_->geometry();
-    for (const QWidget *picture : {static_cast<const QWidget *>(
-                                       this->channelPicture_),
-                                   static_cast<const QWidget *>(
-                                       this->coverPicture_)})
-    {
-        if (picture != nullptr && !picture->isHidden())
-        {
-            area = area.united(picture->geometry());
-        }
-    }
 
     // Up to the edges of the bar above and below it, so the few pixels of
     // air over the title still count as the title
