@@ -531,6 +531,8 @@ set(SOURCE_FILES
 
         providers/twitch/ChannelPointReward.cpp
         providers/twitch/ChannelPointReward.hpp
+        providers/twitch/BotBadge.cpp
+        providers/twitch/BotBadge.hpp
         providers/twitch/NameHistory.cpp
         providers/twitch/NameHistory.hpp
         providers/twitch/ProfilePictures.cpp

@@ -21,6 +21,9 @@ QString user(const CommandContext &ctx);
 QString requests(const CommandContext &ctx);
 /// ChattiFlexii: opens the GIFs of Twitch's GIF picker for this channel
 QString gif(const CommandContext &ctx);
+/// ChattiFlexii: /bot <message> sends one with the bot badge, /bot alone
+/// switches that on and off for everything written
+QString bot(const CommandContext &ctx);
 QString lowtrust(const CommandContext &ctx);
 QString clip(const CommandContext &ctx);
 QString marker(const CommandContext &ctx);

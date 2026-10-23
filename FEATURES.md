@@ -595,6 +595,11 @@ account, kept in the keychain only.
 
 ## Badges and Twitch
 
+- **Bot badge**: `/bot <message>` sends one message with Twitch's bot
+  badge, `/bot` alone switches it on and off for everything written. Twitch
+  gives the badge only to messages sent through an app of one's own - its
+  Client-ID and secret go under Twitch-Extras -> Bot-Badge, the secret into
+  the keychain
 - Everyone who uses ChattiFlexii wears the **ChattiFlexii badge** - the F -
   in every ChattiFlexii; it can be switched off under Chatti-Badge, and
   goes by itself after 30 days without the program. **Supporters** wear a

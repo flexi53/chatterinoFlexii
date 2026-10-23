@@ -35,6 +35,7 @@
 #include "providers/seventv/SeventvEmotes.hpp"
 #include "providers/seventv/SeventvEventAPI.hpp"
 #include "providers/twitch/api/Helix.hpp"
+#include "providers/twitch/BotBadge.hpp"
 #include "providers/twitch/ChannelPointReward.hpp"
 #include "providers/twitch/eventsub/Controller.hpp"
 #include "providers/twitch/IrcMessageHandler.hpp"
@@ -133,6 +134,12 @@ TwitchChannel::TwitchChannel(const QString &name)
     , seventvEmotes_(std::make_shared<EmoteMap>())
 {
     qCDebug(chatterinoTwitch) << "[TwitchChannel" << name << "] Opened";
+
+    // ChattiFlexii: the bot badge's secret, read once where it is set up
+    if (!getSettings()->botClientId.getValue().isEmpty())
+    {
+        botbadge::load();
+    }
 
     this->signalHolder_.managedConnect(
         getApp()->getAccounts()->twitch.currentUserAboutToChange,
@@ -860,6 +867,18 @@ void TwitchChannel::sendMessage(const QString &message)
     QString parsedMessage = this->prepareMessage(message);
     if (parsedMessage.isEmpty())
     {
+        return;
+    }
+
+    // ChattiFlexii: with /bot switched on, what is written - not commands -
+    // goes out with the bot badge
+    if (getSettings()->botAlways && botbadge::ready() &&
+        !parsedMessage.startsWith('/') && !parsedMessage.startsWith('.'))
+    {
+        botbadge::send(std::dynamic_pointer_cast<TwitchChannel>(
+                           this->shared_from_this()),
+                       parsedMessage);
+        this->lastSentMessage_ = parsedMessage;
         return;
     }
 

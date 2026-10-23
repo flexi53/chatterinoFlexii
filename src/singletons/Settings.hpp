@@ -320,6 +320,11 @@ public:
     IntSetting chatGifHeight = {"/twitchExtras/gifs/height", 112};
     /// The GIFs marked as favourites in the picker, GIPHY ids, newest first
     QStringSetting favoriteGifs = {"/twitchExtras/gifs/favorites", ""};
+    /// ChattiFlexii, Twitch-Extras -> Bot-Badge: the Client-ID of one's own
+    /// Twitch app, whose token gives messages the bot badge (its secret is in
+    /// the keychain) - and whether every message goes out that way
+    QStringSetting botClientId = {"/twitchExtras/bot/clientId", ""};
+    BoolSetting botAlways = {"/twitchExtras/bot/always", false};
     /// ChattiFlexii: where the moderator windows (crossban, unban requests,
     /// mod log) were last moved and how big they were made, by name, as
     /// JSON - only what was changed by hand

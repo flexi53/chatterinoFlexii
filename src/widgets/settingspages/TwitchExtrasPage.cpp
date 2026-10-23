@@ -5,12 +5,14 @@
 #include "widgets/settingspages/TwitchExtrasPage.hpp"
 
 #include "providers/twitch/api/ModGql.hpp"
+#include "providers/twitch/BotBadge.hpp"
 #include "singletons/Settings.hpp"
 #include "widgets/settingspages/SettingWidget.hpp"
 
 #include <QDesktopServices>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPointer>
 #include <QPushButton>
 #include <QUrl>
@@ -46,6 +48,7 @@ TwitchExtrasPage::TwitchExtrasPage()
     this->initBanner(*this->view_);
     this->initWindow(*this->view_);
     this->initGifs(*this->view_);
+    this->initBot(*this->view_);
     this->view_->addStretch();
 
     this->loginPoll_.setSingleShot(true);
@@ -184,6 +187,82 @@ void TwitchExtrasPage::initGifs(GeneralPageView &layout)
         s.showChatGifs.setValue(s.showChatGifs.getDefaultValue());
         s.chatGifHeight.setValue(s.chatGifHeight.getDefaultValue());
     });
+}
+
+void TwitchExtrasPage::initBot(GeneralPageView &layout)
+{
+    auto &s = *getSettings();
+
+    layout.addTitle("Bot-Badge");
+    layout.addDescription(
+        "Mit /bot Nachricht schreibst du eine Nachricht mit Twitchs "
+        "Bot-Badge, /bot allein schaltet es für alles ein und aus. Twitch "
+        "gibt das Badge nur Nachrichten über eine eigene App: Leg auf "
+        "dev.twitch.tv/console eine an (Kategorie „Chat Bot“, als "
+        "Redirect-URL http://localhost), trag hier ihre Client-ID und ihr "
+        "Secret ein und erlaube ihr einmal, mit deinem Account als Bot zu "
+        "schreiben. Das Badge erscheint in Kanälen, in denen du Mod bist "
+        "- oder deren Streamer deiner App den Kanal erlaubt hat.");
+
+    SettingWidget::lineEdit("Client-ID der App", s.botClientId, "")
+        ->addKeywords({"bot", "badge", "client", "app"})
+        ->addTo(layout);
+
+    auto *row = new QHBoxLayout;
+    auto *secret = new QLineEdit;
+    secret->setEchoMode(QLineEdit::Password);
+    secret->setPlaceholderText(QStringLiteral("Secret der App"));
+    auto *keep = new QPushButton(QStringLiteral("Speichern"));
+    auto *allow = new QPushButton(QStringLiteral("Als Bot schreiben erlauben …"));
+    allow->setToolTip(QStringLiteral(
+        "Öffnet Twitch im Browser: mit deinem Chat-Account anmelden und "
+        "zustimmen. Danach landet der Browser auf einer leeren Seite - das "
+        "ist richtig so."));
+    row->addWidget(secret, 1);
+    row->addWidget(keep);
+    row->addWidget(allow);
+    layout.addLayout(row);
+    auto *state = new QLabel;
+    state->setWordWrap(true);
+    layout.addWidget(state);
+
+    const auto showState = [state] {
+        state->setText(botbadge::ready()
+                           ? QStringLiteral("Eingerichtet - /bot geht.")
+                           : botbadge::hasSecret()
+                                 ? QStringLiteral("Es fehlt noch die Client-ID.")
+                                 : QStringLiteral("Noch kein Secret gespeichert."));
+    };
+    QPointer<QLabel> guard(state);
+    botbadge::load([guard, showState] {
+        if (guard)
+        {
+            showState();
+        }
+    });
+    QObject::connect(keep, &QPushButton::clicked, this,
+                     [secret, showState] {
+                         botbadge::setSecret(secret->text());
+                         secret->clear();
+                         showState();
+                     });
+    QObject::connect(allow, &QPushButton::clicked, this, [] {
+        if (!getSettings()->botClientId.getValue().trimmed().isEmpty())
+        {
+            QDesktopServices::openUrl(QUrl(botbadge::allowUrl()));
+        }
+    });
+    s.botClientId.connect(
+        [showState] {
+            showState();
+        },
+        this->managedConnections_, false);
+
+    SettingWidget::checkbox("Alles mit dem Bot-Badge schreiben", s.botAlways)
+        ->setTooltip("Dasselbe wie /bot ohne Text. Befehle wie /ban gehen "
+                     "weiter normal raus.")
+        ->addKeywords({"bot", "badge", "immer"})
+        ->addTo(layout);
 }
 
 void TwitchExtrasPage::showLoginState()

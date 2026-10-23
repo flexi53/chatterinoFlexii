@@ -370,6 +370,7 @@ CommandController::CommandController(const Paths &paths)
     this->registerCommand("/requests", &commands::requests);
 
     this->registerCommand("/gif", &commands::gif);
+    this->registerCommand("/bot", &commands::bot);
 
     this->registerCommand("/lowtrust", &commands::lowtrust);
 

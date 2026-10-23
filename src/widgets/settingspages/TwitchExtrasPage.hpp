@@ -30,6 +30,7 @@ private:
     void initBanner(GeneralPageView &layout);
     void initWindow(GeneralPageView &layout);
     void initGifs(GeneralPageView &layout);
+    void initBot(GeneralPageView &layout);
 
     void showLoginState();
     void startLogin();

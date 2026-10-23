@@ -11,6 +11,7 @@
 #include "controllers/userdata/UserDataController.hpp"
 #include "providers/kick/KickChannel.hpp"
 #include "providers/twitch/api/Helix.hpp"
+#include "providers/twitch/BotBadge.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
@@ -129,6 +130,45 @@ QString gif(const CommandContext &ctx)
     }
     GifPopup::requested().invoke(
         ctx.twitchChannel->getName().toLower());
+    return "";
+}
+
+QString bot(const CommandContext &ctx)
+{
+    if (ctx.channel == nullptr)
+    {
+        return "";
+    }
+    if (ctx.twitchChannel == nullptr)
+    {
+        ctx.channel->addSystemMessage("Das Bot-Badge gibt es nur auf Twitch.");
+        return "";
+    }
+    auto channel = std::dynamic_pointer_cast<TwitchChannel>(ctx.channel);
+    const auto message = ctx.words.mid(1).join(' ');
+    // The secret comes from the keychain; the first time it may still be
+    // on its way
+    botbadge::load([channel, message] {
+        if (!botbadge::ready())
+        {
+            channel->addSystemMessage(
+                "Für das Bot-Badge braucht es eine eigene Twitch-App - "
+                "eingerichtet unter Einstellungen → Twitch-Extras → "
+                "Bot-Badge.");
+            return;
+        }
+        if (message.trimmed().isEmpty())
+        {
+            const bool on = !getSettings()->botAlways;
+            getSettings()->botAlways = on;
+            channel->addSystemMessage(
+                on ? "Ab jetzt geht alles mit dem Bot-Badge raus - /bot "
+                     "schaltet es wieder ab."
+                   : "Das Bot-Badge ist wieder aus.");
+            return;
+        }
+        botbadge::send(channel, message);
+    });
     return "";
 }
 
