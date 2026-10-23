@@ -143,6 +143,10 @@ public:
     /// Passing an empty name removes the tab from its current group.
     void addTabToGroup(NotebookTab *tab, const QString &groupName);
     void removeTabFromGroup(NotebookTab *tab);
+    /// ChattiFlexii: @a tab was made the user's own - grouped, renamed or
+    /// coloured. A tab that only opened because the browser went there is
+    /// kept from then on, and saved like any other.
+    void keepTab(NotebookTab *tab);
 
     /// Moves a whole group - header and all of its tabs - so that it starts at
     /// @a index. Used when a group header is dragged.

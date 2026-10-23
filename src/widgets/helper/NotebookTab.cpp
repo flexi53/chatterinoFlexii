@@ -531,6 +531,8 @@ void NotebookTab::showRenameDialog()
     {
         QString newTitle = lineEdit->text();
         this->setCustomTitle(newTitle);
+        // ChattiFlexii: renamed, it is the user's own and is kept
+        this->notebook_->keepTab(this);
     }
 }
 
@@ -2051,6 +2053,7 @@ void NotebookTab::rebuildTabColorMenu()
     buildColorMenu(this->tabColorMenu_, this, this->customColor_,
                    [this](const QColor &color) {
                        this->setCustomColor(color);
+                       this->notebook_->keepTab(this);
                    });
 }
 

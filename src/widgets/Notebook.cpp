@@ -1618,6 +1618,7 @@ void Notebook::addTabToGroup(NotebookTab *tab, const QString &groupName)
     }
 
     tab->setGroupName(groupName);
+    this->keepTab(tab);
 
     // A tab joining a marked group takes on its colour
     if (auto *group = this->findTabGroup(groupName);
@@ -1640,6 +1641,24 @@ void Notebook::removeTabFromGroup(NotebookTab *tab)
     tab->setCustomColor(QColor());
 
     this->syncTabGroups();
+    getApp()->getWindows()->queueSave();
+}
+
+void Notebook::keepTab(NotebookTab *tab)
+{
+    for (const auto &item : this->items_)
+    {
+        if (item.tab != tab)
+        {
+            continue;
+        }
+        if (auto *container = dynamic_cast<SplitContainer *>(item.page))
+        {
+            container->setTemporary(false);
+        }
+        break;
+    }
+    getApp()->getWindows()->queueSave();
 }
 
 QStringList Notebook::tabGroupNames() const
