@@ -13,4 +13,4 @@ id = "1da8ee3c497647a988f6ba830df45688"
 ADMIN_IDS = "602589453"
 # The Ko-fi page offered to become a supporter - empty until there is one.
 # Ko-fi's webhook token is a secret: npx wrangler secret put KOFI_TOKEN
-KOFI_URL = ""
+KOFI_URL = "https://ko-fi.com/fx_flexii"
