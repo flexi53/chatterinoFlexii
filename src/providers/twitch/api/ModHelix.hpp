@@ -56,4 +56,36 @@ void resolveUnbanRequest(const QString &broadcasterId, const QString &requestId,
                          const QObject *caller, std::function<void()> onDone,
                          Failed onError);
 
+/// What a channel streams under: its title, category and language
+struct ChannelInfo {
+    QString title;
+    QString gameId;
+    QString gameName;
+    QString language;
+};
+void channelInfo(const QString &broadcasterId, const QObject *caller,
+                 std::function<void(ChannelInfo)> onDone, Failed onError);
+
+struct Category {
+    QString id;
+    QString name;
+    QString boxArt;
+};
+/// Twitch's categories matching @a query, the best first
+void searchCategories(const QString &query, const QObject *caller,
+                      std::function<void(std::vector<Category>)> onDone,
+                      Failed onError);
+
+/// Title and category of one's own channel - only the broadcaster's login
+/// may; editors go through modgql
+void updateOwnChannel(const QString &broadcasterId, const QString &title,
+                      const QString &gameId, const QObject *caller,
+                      std::function<void()> onDone, Failed onError);
+
+/// An ad break in one's own channel, @a seconds long
+void startOwnCommercial(const QString &broadcasterId, int seconds,
+                        const QObject *caller,
+                        std::function<void(int retryAfter)> onDone,
+                        Failed onError);
+
 }  // namespace chatterino::modhelix

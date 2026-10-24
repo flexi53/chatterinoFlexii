@@ -1347,6 +1347,13 @@ public:
     BoolSetting showGifButton = {"/ui/buttons/gif", true};
     /// The sub badge worn in the channel - only there while subscribed
     BoolSetting showSubBadgeButton = {"/ui/buttons/subBadge", true};
+    /// Your watch streak in the channel, and whether this stream counted -
+    /// needs the Twitch app login
+    BoolSetting showWatchStreakButton = {"/ui/buttons/watchStreak", true};
+    /// What was last seen of each channel's watch streak, as JSON: the
+    /// value and the stream it went up in - so a stream that counted is
+    /// known as such after a restart too
+    QStringSetting watchStreakSeen = {"/twitchExtras/watchStreakSeen", ""};
     /// Aussehen -> Tabs: the tab follows the channel watched in the browser,
     /// as the Chatterino browser extension says which one that is
     BoolSetting tabFollowsBrowser = {"/ui/tabs/followBrowser", false};

@@ -82,6 +82,10 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
         {
             return &s.showSubBadgeButton;
         }
+        if (key == inputbuttons::WATCH_STREAK)
+        {
+            return &s.showWatchStreakButton;
+        }
         if (key == inputbuttons::CLIP)
         {
             return &s.showClipButton;
@@ -146,6 +150,14 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
                    "wie auf twitch.tv ein anderes wählen. Braucht den "
                    "Browser-Login unter Einstellungen → HallOfBadges.";
         }
+        if (key == inputbuttons::WATCH_STREAK)
+        {
+            return "Deine Watch-Streak im Kanal: eine Flamme mit der Zahl der "
+                   "Streams in Folge. Gold, wenn der laufende Stream schon "
+                   "gezählt hat, orange umrandet, wenn du noch schauen musst, "
+                   "grau, solange offline. Braucht die Anmeldung unter "
+                   "Einstellungen → Twitch-Extras.";
+        }
         if (key == inputbuttons::SUB_BADGE)
         {
             return "Zeigt dein Sub-Badge im Kanal, wie es im Chat neben "
@@ -176,7 +188,7 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
     auto *list = new QListWidget;
     list->setSelectionMode(QAbstractItemView::SingleSelection);
     // Room for all of them, so nothing has to be scrolled to
-    list->setFixedHeight(list->fontMetrics().lineSpacing() * 12 + 16);
+    list->setFixedHeight(list->fontMetrics().lineSpacing() * 13 + 16);
 
     auto *up = new QPushButton("Hoch");
     auto *down = new QPushButton("Runter");
@@ -356,6 +368,8 @@ void InputPage::initLayout(GeneralPageView &layout)
             s.showGifButton.setValue(s.showGifButton.getDefaultValue());
             s.showSubBadgeButton.setValue(
                 s.showSubBadgeButton.getDefaultValue());
+            s.showWatchStreakButton.setValue(
+                s.showWatchStreakButton.getDefaultValue());
             s.showClipButton.setValue(s.showClipButton.getDefaultValue());
             s.showFollowBrowserButton.setValue(
                 s.showFollowBrowserButton.getDefaultValue());

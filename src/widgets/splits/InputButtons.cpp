@@ -14,7 +14,8 @@ QStringList defaults()
 {
     return {MOD_ASSIST, ALERT_MUTE, AUTO_MESSAGES, TWITCH_ACTIONS,
             CLEAR,      FOCUS,      FOLLOW,        BADGE,
-            SUB_BADGE,  CLIP,       GIF,           EMOTE};
+            SUB_BADGE,  WATCH_STREAK, CLIP,        GIF,
+            EMOTE};
 }
 
 QStringList order()
@@ -63,6 +64,10 @@ QString nameOf(const QString &key)
     if (key == BADGE)
     {
         return QStringLiteral("Badge wechseln");
+    }
+    if (key == WATCH_STREAK)
+    {
+        return QStringLiteral("Watch-Streak (Flamme)");
     }
     if (key == SUB_BADGE)
     {

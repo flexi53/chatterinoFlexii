@@ -51,6 +51,7 @@ class AutoMessageButton;
 class TwitchActionsButton;
 class BadgeButton;
 class SubBadgeButton;
+class WatchStreakButton;
 class SendWaitBar;
 
 class SplitInput : public BaseWidget
@@ -240,6 +241,7 @@ protected:
         SvgButton *gifButton;
         BadgeButton *badgeButton;
         SubBadgeButton *subBadgeButton;
+        WatchStreakButton *watchStreakButton;
         /// ChattiFlexii: clips the stream from the chat window
         SvgButton *clipButton;
         FocusButton *focusButton;

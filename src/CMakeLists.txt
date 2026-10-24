@@ -837,6 +837,8 @@ set(SOURCE_FILES
         widgets/buttons/BadgeButton.hpp
         widgets/buttons/SubBadgeButton.cpp
         widgets/buttons/SubBadgeButton.hpp
+        widgets/buttons/WatchStreakButton.cpp
+        widgets/buttons/WatchStreakButton.hpp
         widgets/buttons/Button.cpp
         widgets/buttons/Button.hpp
         widgets/buttons/ClearChatButton.cpp
@@ -921,6 +923,8 @@ set(SOURCE_FILES
         widgets/dialogs/ModLogWindow.hpp
         widgets/dialogs/ModToolWindow.cpp
         widgets/dialogs/ModToolWindow.hpp
+        widgets/dialogs/StreamManageWindow.cpp
+        widgets/dialogs/StreamManageWindow.hpp
         widgets/dialogs/UnbanRequestsWindow.cpp
         widgets/dialogs/UnbanRequestsWindow.hpp
         widgets/dialogs/AlertLevelBar.cpp

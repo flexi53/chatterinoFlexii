@@ -32,5 +32,8 @@ QString leadMod(const CommandContext &ctx);
 QString unleadMod(const CommandContext &ctx);
 QString editor(const CommandContext &ctx);
 QString uneditor(const CommandContext &ctx);
+/// /streaminfo - title, category and ad breaks, for the broadcaster and
+/// editors
+QString streamInfo(const CommandContext &ctx);
 
 }  // namespace chatterino::commands

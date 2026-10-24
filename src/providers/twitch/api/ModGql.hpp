@@ -217,6 +217,32 @@ void modComments(const QString &channelId, const QString &targetId,
                  std::function<void(std::vector<ModComment>)> onComments,
                  Failed onError);
 /// Leaves a note about @a targetId the channel's other moderators see
+/// Whether the Twitch app login is an editor of the channel - who may
+/// change its title and category and run ads besides the broadcaster
+void isEditor(const QString &channelLogin, std::function<void(bool)> onDone,
+              Failed onError);
+/// Title and category, as an editor changes them on the dashboard.
+/// @a language is the channel's, which Twitch wants along with them.
+void updateBroadcast(const QString &channelId, const QString &title,
+                     const QString &gameId, const QString &gameName,
+                     const QString &language, Done onDone, Failed onError);
+/// An ad break of @a seconds, as an editor starts one
+void startAd(const QString &channelId, int seconds, Done onDone,
+             Failed onError);
+
+/// Your watch streak in a channel, as Twitch keeps it
+struct WatchStreak {
+    /// Streams in a row; 0 for none
+    int value = 0;
+    /// The stream on now, empty while offline
+    QString liveStreamId;
+    /// Until when a streak milestone just reached can be shared - set
+    /// right after this stream counted
+    QDateTime shareUntil;
+};
+void watchStreak(const QString &channelLogin,
+                 std::function<void(WatchStreak)> onDone, Failed onError);
+
 void deleteModComment(const QString &channelId, const QString &commentId,
                       Done onDone, Failed onError);
 void addModComment(const QString &channelId, const QString &targetId,

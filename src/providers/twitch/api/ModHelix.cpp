@@ -244,4 +244,130 @@ void resolveUnbanRequest(const QString &broadcasterId, const QString &requestId,
         .execute();
 }
 
+void channelInfo(const QString &broadcasterId, const QObject *caller,
+                 std::function<void(ChannelInfo)> onDone, Failed onError)
+{
+    QUrlQuery query;
+    query.addQueryItem("broadcaster_id", broadcasterId);
+    QPointer<const QObject> guard(caller);
+    helix("channels", query)
+        .onSuccess([guard, onDone, onError](const NetworkResult &result) {
+            if (guard.isNull())
+            {
+                return;
+            }
+            const auto first =
+                result.parseJson().value("data").toArray().at(0).toObject();
+            if (first.isEmpty())
+            {
+                onError(QStringLiteral("Twitch kennt den Kanal nicht."));
+                return;
+            }
+            onDone({
+                .title = first.value("title").toString(),
+                .gameId = first.value("game_id").toString(),
+                .gameName = first.value("game_name").toString(),
+                .language = first.value("broadcaster_language").toString(),
+            });
+        })
+        .onError([guard, onError](const NetworkResult &result) {
+            if (!guard.isNull())
+            {
+                onError(problem(result));
+            }
+        })
+        .execute();
+}
+
+void searchCategories(const QString &text, const QObject *caller,
+                      std::function<void(std::vector<Category>)> onDone,
+                      Failed onError)
+{
+    QUrlQuery query;
+    query.addQueryItem("query", text);
+    query.addQueryItem("first", "20");
+    QPointer<const QObject> guard(caller);
+    helix("search/categories", query)
+        .onSuccess([guard, onDone](const NetworkResult &result) {
+            if (guard.isNull())
+            {
+                return;
+            }
+            std::vector<Category> found;
+            for (const auto &value : result.parseJson().value("data").toArray())
+            {
+                const auto category = value.toObject();
+                found.push_back({
+                    .id = category.value("id").toString(),
+                    .name = category.value("name").toString(),
+                    .boxArt = category.value("box_art_url").toString(),
+                });
+            }
+            onDone(std::move(found));
+        })
+        .onError([guard, onError](const NetworkResult &result) {
+            if (!guard.isNull())
+            {
+                onError(problem(result));
+            }
+        })
+        .execute();
+}
+
+void updateOwnChannel(const QString &broadcasterId, const QString &title,
+                      const QString &gameId, const QObject *caller,
+                      std::function<void()> onDone, Failed onError)
+{
+    QUrlQuery query;
+    query.addQueryItem("broadcaster_id", broadcasterId);
+    QJsonObject body{{"title", title}};
+    if (!gameId.isEmpty())
+    {
+        body.insert("game_id", gameId);
+    }
+    QPointer<const QObject> guard(caller);
+    helix("channels", query, NetworkRequestType::Patch)
+        .json(body)
+        .onSuccess([guard, onDone](const NetworkResult &) {
+            if (!guard.isNull())
+            {
+                onDone();
+            }
+        })
+        .onError([guard, onError](const NetworkResult &result) {
+            if (!guard.isNull())
+            {
+                onError(problem(result));
+            }
+        })
+        .execute();
+}
+
+void startOwnCommercial(const QString &broadcasterId, int seconds,
+                        const QObject *caller,
+                        std::function<void(int retryAfter)> onDone,
+                        Failed onError)
+{
+    QPointer<const QObject> guard(caller);
+    helix("channels/commercial", {}, NetworkRequestType::Post)
+        .json(QJsonObject{{"broadcaster_id", broadcasterId},
+                          {"length", seconds}})
+        .onSuccess([guard, onDone](const NetworkResult &result) {
+            if (guard.isNull())
+            {
+                return;
+            }
+            const auto first =
+                result.parseJson().value("data").toArray().at(0).toObject();
+            onDone(first.value("retry_after").toInt());
+        })
+        .onError([guard, onError](const NetworkResult &result) {
+            if (!guard.isNull())
+            {
+                onError(problem(result));
+            }
+        })
+        .execute();
+}
+
 }  // namespace chatterino::modhelix

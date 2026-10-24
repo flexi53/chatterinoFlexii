@@ -15,6 +15,7 @@
 #include "util/Twitch.hpp"
 #include "widgets/dialogs/CrossBanWindow.hpp"
 #include "widgets/dialogs/ModLogWindow.hpp"
+#include "widgets/dialogs/StreamManageWindow.hpp"
 #include "widgets/dialogs/UnbanRequestsWindow.hpp"
 #include "widgets/Window.hpp"
 
@@ -310,6 +311,19 @@ QString editor(const CommandContext &ctx)
 QString uneditor(const CommandContext &ctx)
 {
     return editorRole(ctx, false);
+}
+
+QString streamInfo(const CommandContext &ctx)
+{
+    if (!usable(ctx, false))
+    {
+        return "";
+    }
+    auto *window = new StreamManageWindow(
+        ctx.twitchChannel->getName(), ctx.twitchChannel->roomId(),
+        ctx.twitchChannel->isBroadcaster(), mainWindow());
+    window->showNear(mainWindow());
+    return "";
 }
 
 }  // namespace chatterino::commands

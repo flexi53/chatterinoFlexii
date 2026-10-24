@@ -16,6 +16,7 @@
 #include <QPointer>
 #include <QSet>
 #include <QUrlQuery>
+#include <QUuid>
 
 #include <algorithm>
 #include <cmath>
@@ -176,6 +177,11 @@ QString errorOf(const QJsonObject &answer, const QString &field)
     }
     const auto payload =
         answer.value("data").toObject().value(field).toObject();
+    // Some answers name the error as a plain word rather than an object
+    if (const auto word = payload.value("error").toString(); !word.isEmpty())
+    {
+        return word;
+    }
     const auto error = payload.value("error").toObject();
     if (!error.isEmpty())
     {
@@ -1637,6 +1643,172 @@ void modActions(const QString &channelId, const QString &cursor,
                                   .value("hasNextPage")
                                   .toBool(!next.isEmpty());
             onPage(std::move(actions), more ? next : QString());
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+void isEditor(const QString &channelLogin, std::function<void(bool)> onDone,
+              Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    static const auto *query = R"(
+        query ChattiIsChannelEditor($login: String!) {
+            user(login: $login) { id self { isEditor } }
+        }
+    )";
+    gqlRequest({{"query", query},
+                {"variables", QJsonObject{{"login", channelLogin}}}},
+               true)
+        .onSuccess([onDone, onError](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onError(explain(error));
+                return;
+            }
+            onDone(answer.value("data")
+                       .toObject()
+                       .value("user")
+                       .toObject()
+                       .value("self")
+                       .toObject()
+                       .value("isEditor")
+                       .toBool());
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+void updateBroadcast(const QString &channelId, const QString &title,
+                     const QString &gameId, const QString &gameName,
+                     const QString &language, Done onDone, Failed onError)
+{
+    static const auto *mutation = R"(
+        mutation ChattiUpdateBroadcastSettings(
+            $input: UpdateBroadcastSettingsInput!
+        ) {
+            updateBroadcastSettings(input: $input) {
+                broadcastSettings { id title }
+                error
+            }
+        }
+    )";
+    QJsonObject input{
+        {"userID", channelId},
+        {"status", title},
+        {"broadcasterLanguage", language.isEmpty() ? QStringLiteral("de")
+                                                   : language},
+    };
+    if (!gameId.isEmpty())
+    {
+        input.insert("categoryID", gameId);
+        input.insert("game", gameName);
+    }
+    mutate({{"query", mutation}, {"variables", QJsonObject{{"input", input}}}},
+           "updateBroadcastSettings", true, std::move(onDone),
+           std::move(onError));
+}
+
+void startAd(const QString &channelId, int seconds, Done onDone,
+             Failed onError)
+{
+    static const auto *mutation = R"(
+        mutation ChattiStartAd($input: StartAdInput!) {
+            startAd(input: $input) {
+                adSession { id lengthSeconds }
+                error { code retryAfterSeconds }
+            }
+        }
+    )";
+    const QJsonObject input{
+        {"channelID", channelId},
+        {"lengthSeconds", seconds},
+        {"trigger", "QUICK_ACTION"},
+        {"commercialID",
+         QUuid::createUuid().toString(QUuid::Id128).toLower()},
+    };
+    mutate({{"query", mutation}, {"variables", QJsonObject{{"input", input}}}},
+           "startAd", true, std::move(onDone), std::move(onError));
+}
+
+void watchStreak(const QString &channelLogin,
+                 std::function<void(WatchStreak)> onDone, Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    static const auto *query = R"(
+        query ChattiWatchStreak($login: String!) {
+            user(login: $login) {
+                id
+                stream { id }
+                channel {
+                    self {
+                        viewerMilestones { id value category }
+                        watchStreakMilestone { expiresAt }
+                    }
+                }
+            }
+        }
+    )";
+    gqlRequest({{"query", query},
+                {"variables", QJsonObject{{"login", channelLogin}}}},
+               true)
+        .onSuccess([onDone, onError](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onError(explain(error));
+                return;
+            }
+            const auto user =
+                answer.value("data").toObject().value("user").toObject();
+            const auto self = user.value("channel")
+                                  .toObject()
+                                  .value("self")
+                                  .toObject();
+            WatchStreak streak;
+            streak.liveStreamId =
+                user.value("stream").toObject().value("id").toString();
+
+            // A list of milestones, or one - the watch streak among them
+            const auto milestones = self.value("viewerMilestones");
+            QJsonArray all = milestones.isArray()
+                                 ? milestones.toArray()
+                                 : QJsonArray{milestones.toObject()};
+            for (const auto &value : all)
+            {
+                const auto milestone = value.toObject();
+                const auto category = milestone.value("category").toString();
+                if (all.size() > 1 &&
+                    !category.contains("WATCH", Qt::CaseInsensitive) &&
+                    !category.contains("STREAK", Qt::CaseInsensitive))
+                {
+                    continue;
+                }
+                streak.value = milestone.value("value").toVariant().toInt();
+                break;
+            }
+            streak.shareUntil = QDateTime::fromString(
+                self.value("watchStreakMilestone")
+                    .toObject()
+                    .value("expiresAt")
+                    .toString(),
+                Qt::ISODate);
+            onDone(streak);
         })
         .onError([onError](const NetworkResult &result) {
             onError("Netzwerkfehler: " + result.formatError());

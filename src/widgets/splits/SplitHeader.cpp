@@ -1043,7 +1043,8 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             // /modlogs open them
             for (const auto &[text, command] :
                  {std::pair{"Entbannungsanträge …", "/unbanrequests"},
-                  std::pair{"Mod-Log …", "/modlogs"}})
+                  std::pair{"Mod-Log …", "/modlogs"},
+                  std::pair{"Titel, Kategorie und Werbung …", "/streaminfo"}})
             {
                 moreMenu->addAction(
                     QString::fromUtf8(text), this->split_,

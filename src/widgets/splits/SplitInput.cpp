@@ -30,6 +30,7 @@
 #include "widgets/buttons/TwitchActionsButton.hpp"
 #include "widgets/buttons/BadgeButton.hpp"
 #include "widgets/buttons/SubBadgeButton.hpp"
+#include "widgets/buttons/WatchStreakButton.hpp"
 #include "widgets/buttons/ClearChatButton.hpp"
 #include "widgets/buttons/FocusButton.hpp"
 #include "widgets/buttons/FollowBrowserButton.hpp"
@@ -257,6 +258,7 @@ void SplitInput::initLayout()
                           &getSettings()->showBadgeButton,
                           &getSettings()->showGifButton,
                           &getSettings()->showSubBadgeButton,
+                          &getSettings()->showWatchStreakButton,
                           &getSettings()->showClipButton,
                           &getSettings()->showFollowBrowserButton})
     {
@@ -319,6 +321,13 @@ void SplitInput::initLayout()
         this->ui_.subBadgeButton = new SubBadgeButton;
         this->ui_.subBadgeButton->hide();
         this->ui_.subBadgeButton->onBadgeChanged = [this] {
+            this->updateInputButtons();
+        };
+
+        // Your watch streak here - only where there is one
+        this->ui_.watchStreakButton = new WatchStreakButton;
+        this->ui_.watchStreakButton->hide();
+        this->ui_.watchStreakButton->onStreakChanged = [this] {
             this->updateInputButtons();
         };
 
@@ -573,6 +582,10 @@ void SplitInput::updateEmoteButton()
     this->ui_.badgeButton->setFixedWidth(width);
     this->ui_.subBadgeButton->setFixedHeight(height);
     this->ui_.subBadgeButton->setFixedWidth(width);
+    // As high as the others, wider for the number beside the flame
+    this->ui_.watchStreakButton->setFixedHeight(height);
+    this->ui_.watchStreakButton->setFixedWidth(
+        std::max(width, this->ui_.watchStreakButton->wantedWidth(height)));
     this->ui_.clipButton->setFixedHeight(height);
     this->ui_.clipButton->setFixedWidth(width);
     this->ui_.gifButton->setFixedHeight(height);
@@ -654,6 +667,10 @@ void SplitInput::arrangeButtons()
         {
             button = this->ui_.subBadgeButton;
         }
+        else if (key == inputbuttons::WATCH_STREAK)
+        {
+            button = this->ui_.watchStreakButton;
+        }
         else if (key == inputbuttons::CLIP)
         {
             button = this->ui_.clipButton;
@@ -732,6 +749,11 @@ void SplitInput::updateModAssistButton()
     this->ui_.subBadgeButton->setVisible(
         twitch != nullptr && this->ui_.subBadgeButton->hasBadge() &&
         getSettings()->showSubBadgeButton);
+    this->ui_.watchStreakButton->setChannel(
+        twitch != nullptr ? twitch->getName() : QString{});
+    this->ui_.watchStreakButton->setVisible(
+        twitch != nullptr && this->ui_.watchStreakButton->hasStreak() &&
+        getSettings()->showWatchStreakButton);
 
     // Clips are Twitch's, so the button only stands in a Twitch channel
     this->ui_.clipButton->setVisible(twitch != nullptr &&
