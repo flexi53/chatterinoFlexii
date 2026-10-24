@@ -148,6 +148,16 @@ std::shared_ptr<Paint> SeventvPaints::getPaint(const QString &userName,
     }
     else
     {
+        // ChattiFlexii: a supporter who chose so shows their own colour
+        // before their 7TV paint
+        if (this->chattiFirst_.contains(userName))
+        {
+            const auto chatti = this->chattiPaintMap_.find(userName);
+            if (chatti != this->chattiPaintMap_.end())
+            {
+                return chatti->second;
+            }
+        }
         const auto it = this->twitchPaintMap_.find(userName);
         if (it != this->twitchPaintMap_.end())
         {
@@ -164,10 +174,12 @@ std::shared_ptr<Paint> SeventvPaints::getPaint(const QString &userName,
 }
 
 void SeventvPaints::setChattiPaints(
-    std::unordered_map<QString, std::shared_ptr<Paint>> paints)
+    std::unordered_map<QString, std::shared_ptr<Paint>> paints,
+    std::unordered_set<QString> first)
 {
     std::unique_lock lock(this->mutex_);
     this->chattiPaintMap_ = std::move(paints);
+    this->chattiFirst_ = std::move(first);
 }
 
 void SeventvPaints::addPaint(const QJsonObject &paintJson)

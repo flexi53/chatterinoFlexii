@@ -230,7 +230,12 @@ async function handle(request, env) {
         const paints = {};
         for (const [id, paint] of Object.entries(await readPaints(env))) {
             if (id in supporters && paint.login) {
-                paints[paint.login] = { colors: paint.colors, angle: paint.angle };
+                paints[paint.login] = {
+                    colors: paint.colors,
+                    angle: paint.angle,
+                    // Shown before one's 7TV paint, as the supporter chose
+                    first: Boolean(paint.first),
+                };
             }
         }
         return json({
@@ -481,7 +486,8 @@ async function handle(request, env) {
         }
         const angle = Math.max(0, Math.min(359, Math.round(Number(body.angle) || 90)));
         const paints = await readPaints(env);
-        paints[user.id] = { login: user.login, colors, angle };
+        paints[user.id] = { login: user.login, colors, angle,
+                            first: Boolean(body.first) };
         await env.BADGES.put("paints", JSON.stringify(paints));
         return json({ paint: paints[user.id] });
     }

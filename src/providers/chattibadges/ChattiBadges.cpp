@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <unordered_set>
 
 namespace chatterino {
 
@@ -282,6 +283,7 @@ void ChattiBadges::reload()
             // ChattiFlexii: supporters' name colours, drawn the way 7TV
             // paints are - one colour, or a gradient of up to three
             std::unordered_map<QString, std::shared_ptr<Paint>> paints;
+            std::unordered_set<QString> first;
             const auto painted = answer.value("paints").toObject();
             for (auto it = painted.begin(); it != painted.end(); ++it)
             {
@@ -312,6 +314,10 @@ void ChattiBadges::reload()
                     continue;
                 }
                 const auto login = it.key().toLower();
+                if (paint.value("first").toBool())
+                {
+                    first.insert(login);
+                }
                 paints.emplace(
                     login, std::make_shared<LinearGradientPaint>(
                                QStringLiteral("ChattiFlexii-Supporter"),
@@ -320,7 +326,8 @@ void ChattiBadges::reload()
                                float(paint.value("angle").toDouble(90)),
                                std::vector<PaintDropShadow>{}));
             }
-            getApp()->getSeventvPaints()->setChattiPaints(std::move(paints));
+            getApp()->getSeventvPaints()->setChattiPaints(std::move(paints),
+                                                          std::move(first));
 
             std::unique_lock lock(this->mutex_);
             this->badgeMap_ = std::move(badgeMap);
@@ -400,6 +407,7 @@ void me(QObject *caller, std::function<void(const Me &)> done, Failed failed)
                 me.paintColors.append(color.toString());
             }
             me.paintAngle = paint.value("angle").toInt(90);
+            me.paintFirst = paint.value("first").toBool();
             done(me);
         },
         failed);
@@ -588,8 +596,8 @@ void removeSupporter(const QString &userId, QObject *caller,
         failed);
 }
 
-void setPaint(const QStringList &colors, int angle, QObject *caller,
-              std::function<void()> done, Failed failed)
+void setPaint(const QStringList &colors, int angle, bool first,
+              QObject *caller, std::function<void()> done, Failed failed)
 {
     auto built = request(QStringLiteral("/paint"), NetworkRequestType::Post,
                          true, failed);
@@ -603,7 +611,8 @@ void setPaint(const QStringList &colors, int angle, QObject *caller,
         list.append(color);
     }
     send(
-        std::move(*built).json(QJsonObject{{"colors", list}, {"angle", angle}}),
+        std::move(*built).json(QJsonObject{
+            {"colors", list}, {"angle", angle}, {"first", first}}),
         caller,
         [done](const QJsonObject &) {
             done();

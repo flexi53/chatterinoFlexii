@@ -8,6 +8,7 @@
 #include <shared_mutex>
 #include <span>
 #include <unordered_map>
+#include <unordered_set>
 #include <variant>
 
 namespace chatterino {
@@ -34,7 +35,8 @@ public:
     /// ChattiFlexii: the name colours supporters chose, by Twitch login -
     /// drawn where someone has no 7TV paint of their own
     void setChattiPaints(
-        std::unordered_map<QString, std::shared_ptr<Paint>> paints);
+        std::unordered_map<QString, std::shared_ptr<Paint>> paints,
+        std::unordered_set<QString> first);
 
 private:
     // Mutex for both `paintMap_` and `knownPaints_`
@@ -48,6 +50,8 @@ private:
     std::unordered_map<QString, std::shared_ptr<Paint>> knownPaints_;
     // user-name => the paint a ChattiFlexii supporter chose
     std::unordered_map<QString, std::shared_ptr<Paint>> chattiPaintMap_;
+    // user-names whose supporter colour goes before their 7TV paint
+    std::unordered_set<QString> chattiFirst_;
 };
 
 }  // namespace chatterino

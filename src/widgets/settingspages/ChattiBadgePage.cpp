@@ -118,7 +118,8 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
     // gradient of their own - shown in every ChattiFlexii
     auto *paintBox = new QWidget;
     // Puts the colours kept on the server into the fields, once known
-    auto fillPaint = std::make_shared<std::function<void(QStringList)>>();
+    auto fillPaint =
+        std::make_shared<std::function<void(QStringList, bool)>>();
     {
         auto *box = new QVBoxLayout(paintBox);
         box->setContentsMargins(0, 8, 0, 0);
@@ -127,7 +128,7 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
         box->addWidget(title);
         auto *about = new QLabel(
             "Eine Farbe oder ein Farbverlauf für deinen Namen, in jedem "
-            "ChattiFlexii zu sehen. Wer einen 7TV-Paint hat, behält den.");
+            "ChattiFlexii zu sehen.");
         about->setWordWrap(true);
         box->addWidget(about);
         auto *row = new QHBoxLayout;
@@ -144,6 +145,11 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
         row->addWidget(save);
         row->addWidget(drop);
         box->addLayout(row);
+        // Which one the others see, where there is a 7TV paint too
+        auto *before = new QCheckBox(
+            "Vor meinem 7TV-Paint zeigen (sonst sehen die anderen den "
+            "7TV-Paint, wenn ich einen habe)");
+        box->addWidget(before);
 
         auto colors = std::make_shared<std::pair<QColor, QColor>>(
             QColor("#e177ff"), QColor("#f5c542"));
@@ -205,7 +211,7 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
             }
             save->setEnabled(false);
             chattibadges::setPaint(
-                list, 90, paintBox,
+                list, 90, before->isChecked(), paintBox,
                 [=] {
                     save->setEnabled(true);
                     status->setText("Gespeichert - gleich in jedem "
@@ -228,7 +234,8 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
                     status->setText(error);
                 });
         });
-        *fillPaint = [=](const QStringList &kept) {
+        *fillPaint = [=](const QStringList &kept, bool first) {
+            before->setChecked(first);
             if (!kept.value(0).isEmpty())
             {
                 colors->first = QColor(kept.value(0));
@@ -355,7 +362,7 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
                 paintBox->setVisible(me.supporter);
                 if (me.supporter)
                 {
-                    (*fillPaint)(me.paintColors);
+                    (*fillPaint)(me.paintColors, me.paintFirst);
                 }
                 standing->setText("Du bist Supporter - du trägst das goldene "
                                   "Badge. Danke!");

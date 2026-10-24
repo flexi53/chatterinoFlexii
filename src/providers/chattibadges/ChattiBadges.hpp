@@ -99,6 +99,8 @@ struct Me {
     /// The name colour a supporter chose - empty for none
     QStringList paintColors;
     int paintAngle = 90;
+    /// Whether it goes before their 7TV paint
+    bool paintFirst = false;
 };
 
 /// Someone an admin made a supporter
@@ -152,8 +154,8 @@ void removeSupporter(const QString &userId, QObject *caller,
                      std::function<void()> done, Failed failed);
 
 /// A supporter's name colour: one colour, or two or three as a gradient
-void setPaint(const QStringList &colors, int angle, QObject *caller,
-              std::function<void()> done, Failed failed);
+void setPaint(const QStringList &colors, int angle, bool first,
+              QObject *caller, std::function<void()> done, Failed failed);
 void removePaint(QObject *caller, std::function<void()> done, Failed failed);
 
 /// How to become a supporter: the Ko-fi page - empty until there is one -
