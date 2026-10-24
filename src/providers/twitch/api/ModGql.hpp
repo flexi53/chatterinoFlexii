@@ -276,6 +276,19 @@ void setAdSchedule(const QString &channelId, bool enabled,
 /// Pushes the next break back, using one snooze
 void snoozeAd(const QString &channelId, Done onDone, Failed onError);
 
+/// Who may make clips in a channel - Twitch says it to anyone, no login
+struct ClipRules {
+    bool enabled = true;
+    /// Nobody restricted: everyone may
+    bool everyone = true;
+    bool followers = false;
+    bool subscribers = false;
+    /// How long a follower must have followed; 0 for not at all
+    int followMinutes = 0;
+};
+void clipRules(const QString &channelLogin,
+               std::function<void(ClipRules)> onDone, Failed onError);
+
 void deleteModComment(const QString &channelId, const QString &commentId,
                       Done onDone, Failed onError);
 void addModComment(const QString &channelId, const QString &targetId,

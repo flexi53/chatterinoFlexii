@@ -15,6 +15,8 @@
 #include "messages/Message.hpp"
 #include "providers/kick/KickChannel.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
+#include "providers/twitch/api/Helix.hpp"
+#include "providers/twitch/api/ModGql.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchCommon.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
@@ -54,8 +56,10 @@
 #include "widgets/splits/SplitContainer.hpp"
 
 #include <QCompleter>
+#include <QGraphicsOpacityEffect>
 #include <QKeyEvent>
 #include <QPainter>
+#include <QPointer>
 #include <QScreen>
 #include <QSignalBlocker>
 
@@ -355,10 +359,20 @@ void SplitInput::initLayout()
                          [this] {
                              auto *twitch = dynamic_cast<TwitchChannel *>(
                                  this->split_->getChannel().get());
-                             if (twitch != nullptr)
+                             if (twitch == nullptr)
                              {
-                                 twitch->createClip({}, {});
+                                 return;
                              }
+                             // Greyed out: why, and asked again - a follow
+                             // may have grown old enough meanwhile
+                             if (!this->clipBlockedWhy_.isEmpty())
+                             {
+                                 twitch->addSystemMessage(this->clipBlockedWhy_);
+                                 this->clipCheckedFor_.clear();
+                                 this->checkClipAccess();
+                                 return;
+                             }
+                             twitch->createClip({}, {});
                          });
 
         // Whether the tab follows the streamer watched in the browser -
@@ -758,9 +772,170 @@ void SplitInput::updateModAssistButton()
     // Clips are Twitch's, so the button only stands in a Twitch channel
     this->ui_.clipButton->setVisible(twitch != nullptr &&
                                      getSettings()->showClipButton);
+    this->checkClipAccess();
     // GIFs too, and only where one can write
     this->ui_.gifButton->setVisible(twitch != nullptr && canWrite &&
                                     getSettings()->showGifButton);
+}
+
+void SplitInput::checkClipAccess()
+{
+    auto channel = this->split_->getChannel();
+    auto *twitch = dynamic_cast<TwitchChannel *>(channel.get());
+    if (twitch == nullptr)
+    {
+        return;
+    }
+    const auto login = twitch->getName().toLower();
+    if (login == this->clipCheckedFor_)
+    {
+        return;
+    }
+    this->clipCheckedFor_ = login;
+    this->showClipAccess(true, {});
+
+    // Whether you are a mod or a sub there is known a moment after joining
+    this->clipConnections_.clear();
+    const auto again = [this, login] {
+        QMetaObject::invokeMethod(
+            this,
+            [this, login] {
+                if (this->clipCheckedFor_ == login)
+                {
+                    this->clipCheckedFor_.clear();
+                    this->checkClipAccess();
+                }
+            },
+            Qt::QueuedConnection);
+    };
+    this->clipConnections_.managedConnect(twitch->userStateChanged, again);
+    this->clipConnections_.managedConnect(twitch->ownSubChanged, again);
+
+    QPointer<SplitInput> self(this);
+    std::weak_ptr<Channel> weak = channel;
+    modgql::clipRules(
+        login,
+        [self, weak, login](const modgql::ClipRules &rules) {
+            auto locked = weak.lock();
+            auto *tc = dynamic_cast<TwitchChannel *>(locked.get());
+            if (!self || tc == nullptr || self->clipCheckedFor_ != login)
+            {
+                return;
+            }
+            if (!rules.enabled)
+            {
+                self->showClipAccess(
+                    false, QStringLiteral("In #%1 sind Clips ausgeschaltet.")
+                               .arg(login));
+                return;
+            }
+            // Mods, VIPs and the streamer may always; everyone may where
+            // nothing is restricted; a sub where subs may
+            if (rules.everyone || tc->hasModRights() || tc->isVip() ||
+                (rules.subscribers && !tc->ownSubVersion().isEmpty()))
+            {
+                self->showClipAccess(true, {});
+                return;
+            }
+            const auto followText =
+                rules.followMinutes >= 1440
+                    ? QStringLiteral("%1 Tag%2").arg(rules.followMinutes / 1440)
+                          .arg(rules.followMinutes >= 2880 ? QStringLiteral("en")
+                                                           : QString())
+                : rules.followMinutes >= 60
+                    ? QStringLiteral("%1 Std.").arg(rules.followMinutes / 60)
+                    : QStringLiteral("%1 Min.").arg(rules.followMinutes);
+            const auto who =
+                rules.followers && rules.subscribers
+                    ? (rules.followMinutes > 0
+                           ? QStringLiteral("Subs und Follower ab %1")
+                                 .arg(followText)
+                           : QStringLiteral("Subs und Follower"))
+                : rules.subscribers ? QStringLiteral("Subs")
+                : rules.followMinutes > 0
+                    ? QStringLiteral("Follower ab %1").arg(followText)
+                    : QStringLiteral("Follower");
+            if (!rules.followers)
+            {
+                self->showClipAccess(
+                    false, QStringLiteral("In #%1 dürfen nur %2 clippen.")
+                               .arg(login, who));
+                return;
+            }
+            // Followers may - since when you follow decides
+            const auto me =
+                getApp()->getAccounts()->twitch.getCurrent()->getUserId();
+            getHelix()->getFollowedChannel(
+                me, tc->roomId(), self,
+                [self, login, who, rules](const auto &followed) {
+                    if (!self || self->clipCheckedFor_ != login)
+                    {
+                        return;
+                    }
+                    if (!followed)
+                    {
+                        self->showClipAccess(
+                            false,
+                            QStringLiteral("In #%1 dürfen nur %2 clippen - "
+                                           "du folgst nicht.")
+                                .arg(login, who));
+                        return;
+                    }
+                    const auto minutes = followed->followedAt.secsTo(
+                                             QDateTime::currentDateTimeUtc()) /
+                                         60;
+                    if (minutes >= rules.followMinutes)
+                    {
+                        self->showClipAccess(true, {});
+                        return;
+                    }
+                    self->showClipAccess(
+                        false,
+                        QStringLiteral("In #%1 dürfen nur %2 clippen - du "
+                                       "folgst erst seit %3.")
+                            .arg(login, who,
+                                 minutes >= 60
+                                     ? QStringLiteral("%1 Std.").arg(minutes / 60)
+                                     : QStringLiteral("%1 Min.").arg(minutes)));
+                },
+                [self](const QString &) {
+                    // Not known - left usable, Twitch says no if it must
+                    if (self)
+                    {
+                        self->showClipAccess(true, {});
+                    }
+                });
+        },
+        [self](const QString &) {
+            if (self)
+            {
+                self->showClipAccess(true, {});
+            }
+        });
+}
+
+void SplitInput::showClipAccess(bool allowed, const QString &why)
+{
+    this->clipBlockedWhy_ = allowed ? QString() : why;
+    auto *effect = qobject_cast<QGraphicsOpacityEffect *>(
+        this->ui_.clipButton->graphicsEffect());
+    if (allowed)
+    {
+        if (effect != nullptr)
+        {
+            this->ui_.clipButton->setGraphicsEffect(nullptr);
+        }
+        this->ui_.clipButton->setToolTip(
+            "Clip erstellen - geht nur, solange der Kanal live ist");
+        return;
+    }
+    if (effect == nullptr)
+    {
+        effect = new QGraphicsOpacityEffect(this->ui_.clipButton);
+        effect->setOpacity(0.3);
+        this->ui_.clipButton->setGraphicsEffect(effect);
+    }
+    this->ui_.clipButton->setToolTip(why);
 }
 
 void SplitInput::openTwitchActions()

@@ -178,6 +178,15 @@ protected:
     /// ChattiFlexii: which buttons the input bar shows - see the Buttons
     /// page in the settings
     void updateInputButtons();
+    /// ChattiFlexii: whether you may make clips in this split's channel -
+    /// the button is greyed out where the channel allows only subs or
+    /// followers of some time and you are not one
+    void checkClipAccess();
+    void showClipAccess(bool allowed, const QString &why);
+    QString clipCheckedFor_;
+    QString clipBlockedWhy_;
+    /// Asked again once it is known whether you are a mod or a sub there
+    pajlada::Signals::SignalHolder clipConnections_;
     /// ChattiFlexii: puts the buttons in the row in the saved order
     void arrangeButtons();
     void updateModAssistButton();

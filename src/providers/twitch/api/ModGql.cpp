@@ -1975,4 +1975,64 @@ void snoozeAd(const QString &channelId, Done onDone, Failed onError)
         .execute();
 }
 
+void clipRules(const QString &channelLogin,
+               std::function<void(ClipRules)> onDone, Failed onError)
+{
+    static const auto *query = R"(
+        query ChattiClipRules($login: String!) {
+            user(login: $login) {
+                channel {
+                    clipsSettings {
+                        isClipsCreationEnabled
+                        creationRestrictedTo { isFollower isSubscriber }
+                        creationRestrictionOptions { followingLengthMinutes }
+                    }
+                }
+            }
+        }
+    )";
+    // Public - asked without a login, so it works for everyone
+    NetworkRequest(QUrl(GQL_URL), NetworkRequestType::Post)
+        .timeout(TIMEOUT_MS)
+        .header("Client-Id", WEB_CLIENT_ID)
+        .json(QJsonObject{{"query", query},
+                          {"variables", QJsonObject{{"login", channelLogin}}}})
+        .onSuccess([onDone, onError](const NetworkResult &result) {
+            const auto settings = result.parseJson()
+                                      .value("data")
+                                      .toObject()
+                                      .value("user")
+                                      .toObject()
+                                      .value("channel")
+                                      .toObject()
+                                      .value("clipsSettings")
+                                      .toObject();
+            if (settings.isEmpty())
+            {
+                onError("Twitch nennt die Clip-Einstellung nicht.");
+                return;
+            }
+            ClipRules rules;
+            rules.enabled = settings.value("isClipsCreationEnabled").toBool(true);
+            const auto restricted =
+                settings.value("creationRestrictedTo").toObject();
+            if (!restricted.isEmpty())
+            {
+                rules.followers = restricted.value("isFollower").toBool();
+                rules.subscribers = restricted.value("isSubscriber").toBool();
+                rules.everyone = !rules.followers && !rules.subscribers;
+            }
+            rules.followMinutes = std::max(
+                0, settings.value("creationRestrictionOptions")
+                       .toObject()
+                       .value("followingLengthMinutes")
+                       .toInt());
+            onDone(rules);
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
 }  // namespace chatterino::modgql
