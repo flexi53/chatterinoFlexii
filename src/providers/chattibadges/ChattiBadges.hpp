@@ -147,6 +147,34 @@ void addSupporter(const QString &login, QObject *caller,
 void removeSupporter(const QString &userId, QObject *caller,
                      std::function<void()> done, Failed failed);
 
+/// How to become a supporter: the Ko-fi page - empty until there is one -
+/// and from how many euros on
+struct SupportOffer {
+    QString url;
+    int amount = 5;
+};
+void supportOffer(QObject *caller, std::function<void(const SupportOffer &)> done,
+                  Failed failed);
+
+/// A payment Ko-fi told of
+struct Donation {
+    QString id;
+    QString at;
+    QString from;
+    QString message;
+    QString amount;
+    QString currency;
+    /// "granted", "unmatched" (no Twitch name found) or "small"
+    QString status;
+    QString login;
+};
+void donations(QObject *caller,
+               std::function<void(const std::vector<Donation> &)> done,
+               Failed failed);
+/// Makes the payer of @a donationId, as @a login, a supporter
+void grantDonation(const QString &donationId, const QString &login,
+                   QObject *caller, std::function<void()> done, Failed failed);
+
 }  // namespace chattibadges
 
 }  // namespace chatterino

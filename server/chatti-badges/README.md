@@ -54,7 +54,20 @@ admin's own upload is approved at once.
 | `GET /supporters` | admins | who is a supporter |
 | `POST /supporters/<login>`, `DELETE /supporters/<id>` | admins | makes someone a supporter, by Twitch name, or no longer |
 
+| `GET /support` | everyone | the Ko-fi page to become a supporter (`url`, empty until set) and from how many euros on |
+| `POST /kofi` | Ko-fi | Ko-fi's webhook: from 5 euros on, the Twitch name in the message (or the name it was paid under) becomes a supporter |
+| `GET /donations` | admins | the payments Ko-fi told of |
+| `POST /donations/<id>/grant/<login>` | admins | makes the payer of a payment that named no Twitch name a supporter |
+
 "Signed in" means an `Authorization: OAuth <twitch token>` header.
+
+## Supporters through Ko-fi
+
+Set the Ko-fi page as `KOFI_URL` in `wrangler.toml`, and Ko-fi's webhook
+token as a secret - `npx wrangler secret put KOFI_TOKEN` - then
+`npx wrangler deploy`. On Ko-fi, under Settings → API, put
+`https://chatti-badges.chattiflexii.workers.dev/kofi` as the webhook URL.
+Calls without the right token are turned away.
 
 ## The user and the supporter badge
 

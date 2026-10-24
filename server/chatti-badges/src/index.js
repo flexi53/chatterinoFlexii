@@ -261,6 +261,22 @@ async function handle(request, env) {
         });
     }
 
+    // How to become a supporter - the Ko-fi page and from how much on
+    if (method === "GET" && parts.length === 1 && parts[0] === "support") {
+        return json({
+            url: String(env.KOFI_URL || ""),
+            amount: SUPPORT_AMOUNT,
+            currency: "EUR",
+        });
+    }
+
+    // Ko-fi telling of a payment. From 5 euros on the Twitch name in its
+    // message - or the name it was paid under - becomes a supporter; what
+    // cannot be matched waits in the list for an admin.
+    if (method === "POST" && parts.length === 1 && parts[0] === "kofi") {
+        return await kofiPayment(request, env);
+    }
+
     const user = await whoIs(request);
     if (user === null) {
         return fail(401, "Twitch kennt diesen Login nicht.");
@@ -435,6 +451,38 @@ async function handle(request, env) {
         return json({ removed: true });
     }
 
+    // The payments Ko-fi told of, newest first
+    if (method === "GET" && parts.length === 1 && parts[0] === "donations") {
+        if (!isAdmin(env, user)) {
+            return fail(403, "Nur für Admins.");
+        }
+        return json({ donations: await readDonations(env) });
+    }
+
+    // Making the payer of a payment that could not be matched a supporter
+    if (method === "POST" && parts.length === 4 && parts[0] === "donations" &&
+        parts[2] === "grant") {
+        if (!isAdmin(env, user)) {
+            return fail(403, "Nur für Admins.");
+        }
+        const found = await twitchUser(user, parts[3].toLowerCase());
+        if (found === null) {
+            return fail(404, `Twitch kennt „${parts[3]}“ nicht.`);
+        }
+        const supporters = await readSupporters(env);
+        supporters[found.id] = found.login;
+        await env.BADGES.put("supporters", JSON.stringify(supporters));
+        const donations = await readDonations(env);
+        for (const donation of donations) {
+            if (donation.id === parts[1]) {
+                donation.status = "granted";
+                donation.login = found.login;
+            }
+        }
+        await env.BADGES.put("donations", JSON.stringify(donations));
+        return json({ supporter: found });
+    }
+
     // Taking someone's badge away altogether
     if (method === "DELETE" && parts.length === 2 && parts[0] === "user") {
         await removeAll(env, parts[1]);
@@ -442,6 +490,112 @@ async function handle(request, env) {
     }
 
     return fail(404, "Unbekannt.");
+}
+
+/// From how many euros a payment makes a supporter
+const SUPPORT_AMOUNT = 5;
+/// How many payments the list keeps
+const KEEP_DONATIONS = 500;
+
+async function readDonations(env) {
+    return (await env.BADGES.get("donations", "json")) || [];
+}
+
+/// A Twitch user by login, asked the way twitch.tv does without a login -
+/// Ko-fi's call comes with no Twitch login to ask with
+async function publicTwitchUser(login) {
+    if (!/^[a-z0-9_]{3,25}$/.test(login)) {
+        return null;
+    }
+    const answer = await fetch("https://gql.twitch.tv/gql", {
+        method: "POST",
+        headers: {
+            "Client-Id": "kimne78kx3ncx6brgo4mv6wki5h1ko",
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            query: "query($l:String!){user(login:$l){id login}}",
+            variables: { l: login },
+        }),
+    });
+    if (!answer.ok) {
+        return null;
+    }
+    const found = ((await answer.json()).data || {}).user;
+    return found ? { id: String(found.id), login: String(found.login) }
+                 : null;
+}
+
+/// The Twitch names a payment may mean, the likeliest first: an @name in
+/// the message, the words of the message, then the name it was paid under
+function namesIn(message, fromName) {
+    const names = [];
+    const add = (word) => {
+        const name = String(word || "").replace(/^@/, "").toLowerCase();
+        if (/^[a-z0-9_]{3,25}$/.test(name) && !names.includes(name)) {
+            names.push(name);
+        }
+    };
+    for (const match of String(message || "").matchAll(/@([A-Za-z0-9_]{3,25})/g)) {
+        add(match[1]);
+    }
+    for (const word of String(message || "").split(/[^A-Za-z0-9_@]+/)) {
+        add(word);
+    }
+    add(fromName);
+    return names;
+}
+
+async function kofiPayment(request, env) {
+    let data;
+    try {
+        const form = await request.formData();
+        data = JSON.parse(String(form.get("data") || "{}"));
+    } catch (e) {
+        return fail(400, "Unlesbar.");
+    }
+    // Only what Ko-fi signed with the token set for this server counts
+    if (!env.KOFI_TOKEN || data.verification_token !== env.KOFI_TOKEN) {
+        return fail(403, "Falscher Token.");
+    }
+
+    const amount = parseFloat(data.amount || "0");
+    const donation = {
+        id: String(data.kofi_transaction_id || data.message_id ||
+                   Date.now()),
+        at: String(data.timestamp || new Date().toISOString()),
+        from: String(data.from_name || ""),
+        message: String(data.message || "").slice(0, 300),
+        amount: String(data.amount || ""),
+        currency: String(data.currency || ""),
+        status: "unmatched",
+        login: "",
+    };
+
+    if (amount >= SUPPORT_AMOUNT) {
+        for (const name of namesIn(data.message, data.from_name)) {
+            const found = await publicTwitchUser(name);
+            if (found !== null) {
+                const supporters = await readSupporters(env);
+                supporters[found.id] = found.login;
+                await env.BADGES.put("supporters", JSON.stringify(supporters));
+                donation.status = "granted";
+                donation.login = found.login;
+                break;
+            }
+        }
+    } else {
+        donation.status = "small";
+    }
+
+    const donations = await readDonations(env);
+    if (!donations.some((known) => known.id === donation.id)) {
+        donations.unshift(donation);
+        await env.BADGES.put("donations",
+                             JSON.stringify(donations.slice(0, KEEP_DONATIONS)));
+    }
+    // Ko-fi asks again unless it hears 200
+    return json({ ok: true });
 }
 
 async function approve(env, origin, id) {

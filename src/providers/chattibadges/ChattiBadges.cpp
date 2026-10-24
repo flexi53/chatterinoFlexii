@@ -536,6 +536,79 @@ void removeSupporter(const QString &userId, QObject *caller,
         failed);
 }
 
+void supportOffer(QObject *caller, std::function<void(const SupportOffer &)> done,
+                  Failed failed)
+{
+    auto built = request(QStringLiteral("/support"), NetworkRequestType::Get,
+                         false, failed);
+    if (!built)
+    {
+        return;
+    }
+    send(
+        std::move(*built), caller,
+        [done](const QJsonObject &answer) {
+            done(SupportOffer{
+                .url = answer.value("url").toString(),
+                .amount = answer.value("amount").toInt(5),
+            });
+        },
+        failed);
+}
+
+void donations(QObject *caller,
+               std::function<void(const std::vector<Donation> &)> done,
+               Failed failed)
+{
+    auto built = request(QStringLiteral("/donations"), NetworkRequestType::Get,
+                         true, failed);
+    if (!built)
+    {
+        return;
+    }
+    send(
+        std::move(*built), caller,
+        [done](const QJsonObject &answer) {
+            std::vector<Donation> found;
+            for (const auto &value : answer.value("donations").toArray())
+            {
+                const auto entry = value.toObject();
+                found.push_back(Donation{
+                    .id = entry.value("id").toString(),
+                    .at = entry.value("at").toString(),
+                    .from = entry.value("from").toString(),
+                    .message = entry.value("message").toString(),
+                    .amount = entry.value("amount").toString(),
+                    .currency = entry.value("currency").toString(),
+                    .status = entry.value("status").toString(),
+                    .login = entry.value("login").toString(),
+                });
+            }
+            done(found);
+        },
+        failed);
+}
+
+void grantDonation(const QString &donationId, const QString &login,
+                   QObject *caller, std::function<void()> done, Failed failed)
+{
+    auto built = request(
+        QStringLiteral("/donations/%1/grant/%2")
+            .arg(QString::fromUtf8(QUrl::toPercentEncoding(donationId)),
+                 QString::fromUtf8(QUrl::toPercentEncoding(login.trimmed()))),
+        NetworkRequestType::Post, true, failed);
+    if (!built)
+    {
+        return;
+    }
+    send(
+        std::move(*built), caller,
+        [done](const QJsonObject &) {
+            done();
+        },
+        failed);
+}
+
 }  // namespace chattibadges
 
 }  // namespace chatterino

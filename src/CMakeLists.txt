@@ -837,6 +837,8 @@ set(SOURCE_FILES
         widgets/buttons/TwitchActionsButton.hpp
         widgets/buttons/BadgeButton.cpp
         widgets/buttons/BadgeButton.hpp
+        widgets/buttons/SupporterButton.cpp
+        widgets/buttons/SupporterButton.hpp
         widgets/buttons/SubBadgeButton.cpp
         widgets/buttons/SubBadgeButton.hpp
         widgets/buttons/WatchStreakButton.cpp
@@ -929,6 +931,8 @@ set(SOURCE_FILES
         widgets/dialogs/ModToolWindow.hpp
         widgets/dialogs/StreamManageWindow.cpp
         widgets/dialogs/StreamManageWindow.hpp
+        widgets/dialogs/SupporterWindow.cpp
+        widgets/dialogs/SupporterWindow.hpp
         widgets/dialogs/UnbanRequestsWindow.cpp
         widgets/dialogs/UnbanRequestsWindow.hpp
         widgets/dialogs/AlertLevelBar.cpp

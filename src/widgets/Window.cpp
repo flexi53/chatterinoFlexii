@@ -26,6 +26,7 @@
 #include "widgets/AccountSwitchPopup.hpp"
 #include "widgets/buttons/LabelButton.hpp"
 #include "widgets/buttons/PixmapButton.hpp"
+#include "widgets/buttons/SupporterButton.hpp"
 #include "widgets/buttons/TitlebarButton.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
 #include "widgets/dialogs/switcher/QuickSwitcherPopup.hpp"
@@ -578,8 +579,11 @@ void Window::addCustomTitlebarButtons()
         },
         TitleBarButtonStyle::Settings);
 
-    // ChattiFlexii: no update button here - it asked chatterino7's servers.
-    // ChattiFlexii looks for its own updates, see util/UpdateCheck.
+    // ChattiFlexii: where Chatterino's update button stood, the golden
+    // arrow to become a supporter - ChattiFlexii looks for its own updates,
+    // see util/UpdateCheck
+    auto *support = this->addTitleBarButton<PixmapButton>([] {});
+    initSupporterButton(*support, [] {}, this->signalHolder_);
 
     // account
     this->userLabel_ = this->addTitleBarLabel([this] {

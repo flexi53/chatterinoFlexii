@@ -20,6 +20,7 @@
 #include "util/UiStyle.hpp"
 #include "widgets/buttons/DrawnButton.hpp"
 #include "widgets/buttons/PixmapButton.hpp"
+#include "widgets/buttons/SupporterButton.hpp"
 #include "widgets/buttons/SvgButton.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
 #include "widgets/helper/ChannelView.hpp"
@@ -2684,8 +2685,16 @@ void SplitNotebook::addCustomButtons()
             this->mapToGlobal(userBtn->rect().bottomRight()));
     });
 
-    // ChattiFlexii: no update button here - it asked chatterino7's servers.
-    // ChattiFlexii looks for its own updates, see util/UpdateCheck.
+    // ChattiFlexii: where Chatterino's update button stood, the golden
+    // arrow to become a supporter - ChattiFlexii looks for its own updates,
+    // see util/UpdateCheck
+    auto *supportBtn = this->addCustomButton<PixmapButton>();
+    initSupporterButton(
+        *supportBtn,
+        [this] {
+            this->performLayout(false);
+        },
+        this->signalHolder_);
 
     // streamer mode
     this->streamerModeIcon_ = this->addCustomButton<PixmapButton>();

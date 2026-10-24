@@ -9,6 +9,7 @@
 #include "singletons/Settings.hpp"
 #include "widgets/settingspages/SettingWidget.hpp"
 
+#include <QDateTime>
 #include <QFileDialog>
 #include <QMovie>
 #include <QImageReader>
@@ -148,6 +149,21 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
     support->hide();
     layout.addWidget(support, {"badge", "supporter", "chatti"});
 
+    // ChattiFlexii: who supported through Ko-fi - made supporters by
+    // themselves where their message named their Twitch name, the rest
+    // waiting here to be given it by hand
+    auto *paidTitle = new QLabel("<b>Unterstützungen über Ko-fi</b>");
+    paidTitle->setTextFormat(Qt::RichText);
+    paidTitle->setContentsMargins(0, 8, 0, 0);
+    paidTitle->hide();
+    layout.addWidget(paidTitle, {"badge", "supporter", "kofi", "spende"});
+    auto *paid = new QWidget;
+    auto *paidList = new QVBoxLayout(paid);
+    paidList->setContentsMargins(0, 0, 0, 0);
+    paid->hide();
+    layout.addWidget(paid, {"badge", "supporter", "kofi", "spende"});
+    auto refreshPaid = std::make_shared<std::function<void()>>();
+
     // The picture picked and made ready, until it is sent, and whether it is
     // an animated GIF
     auto picked = std::make_shared<QByteArray>();
@@ -206,6 +222,12 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
                 queue->setVisible(me.isAdmin);
                 supportHeadWidget->setVisible(me.isAdmin);
                 support->setVisible(me.isAdmin);
+                paidTitle->setVisible(me.isAdmin);
+                paid->setVisible(me.isAdmin);
+                if (me.isAdmin && *refreshPaid)
+                {
+                    (*refreshPaid)();
+                }
                 if (me.isAdmin && *refreshQueue)
                 {
                     (*refreshQueue)();
@@ -338,6 +360,91 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
             },
             [supportList](const QString &error) {
                 supportList->addWidget(new QLabel(error));
+            });
+    };
+
+    *refreshPaid = [=]() {
+        while (auto *item = paidList->takeAt(0))
+        {
+            if (auto *widget = item->widget())
+            {
+                widget->deleteLater();
+            }
+            delete item;
+        }
+        chattibadges::donations(
+            paid,
+            [=](const std::vector<chattibadges::Donation> &found) {
+                if (found.empty())
+                {
+                    paidList->addWidget(new QLabel("Noch keine."));
+                    return;
+                }
+                for (const auto &entry : found)
+                {
+                    auto *line = new QWidget;
+                    auto *lineLayout = new QHBoxLayout(line);
+                    lineLayout->setContentsMargins(0, 0, 0, 0);
+                    const auto when =
+                        QDateTime::fromString(entry.at, Qt::ISODate)
+                            .toLocalTime()
+                            .toString("dd.MM. HH:mm");
+                    auto *text = new QLabel(
+                        QStringLiteral("%1 · <b>%2</b> · %3 %4%5")
+                            .arg(when, entry.from.toHtmlEscaped(),
+                                 entry.amount, entry.currency,
+                                 entry.message.isEmpty()
+                                     ? QString()
+                                     : QStringLiteral(" · „%1“").arg(
+                                           entry.message.toHtmlEscaped())));
+                    text->setTextFormat(Qt::RichText);
+                    text->setWordWrap(true);
+                    lineLayout->addWidget(text, 1);
+                    if (entry.status == "granted")
+                    {
+                        lineLayout->addWidget(new QLabel(
+                            QStringLiteral("→ %1 ✓").arg(entry.login)));
+                    }
+                    else if (entry.status == "small")
+                    {
+                        lineLayout->addWidget(new QLabel("unter 5 €"));
+                    }
+                    else
+                    {
+                        // No Twitch name found - given by hand
+                        auto *name = new QLineEdit;
+                        name->setPlaceholderText("Twitch-Name");
+                        name->setMaximumWidth(140);
+                        auto *grant = new QPushButton("Supporter machen");
+                        lineLayout->addWidget(name);
+                        lineLayout->addWidget(grant);
+                        const auto id = entry.id;
+                        QObject::connect(
+                            grant, &QPushButton::clicked, line, [=] {
+                                const auto login =
+                                    name->text().trimmed().remove(u'@');
+                                if (login.isEmpty())
+                                {
+                                    return;
+                                }
+                                grant->setEnabled(false);
+                                chattibadges::grantDonation(
+                                    id, login, line,
+                                    [=] {
+                                        (*refreshPaid)();
+                                        (*refreshSupporters)();
+                                    },
+                                    [status, grant](const QString &error) {
+                                        status->setText(error);
+                                        grant->setEnabled(true);
+                                    });
+                            });
+                    }
+                    paidList->addWidget(line);
+                }
+            },
+            [paidList](const QString &error) {
+                paidList->addWidget(new QLabel(error));
             });
     };
 
