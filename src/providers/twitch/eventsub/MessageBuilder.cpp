@@ -701,55 +701,75 @@ MessagePtr makeSuspiciousUserMessageHeader(
     builder.emplace<BadgeElement>(makeAutoModBadge(),
                                   MessageElementFlag::BadgeChannelAuthority);
 
-    // Suspicious user header message
-    QString prefix = u"Suspicious User:"_s;
+    auto hasType = [&](lib::suspicious_users::Type type) {
+        return std::ranges::find(event.types, type) != event.types.end();
+    };
+    const bool evader = hasType(lib::suspicious_users::Type::BanEvaderDetector);
+    const bool likely =
+        evader && event.banEvasionEvaluation ==
+                      lib::suspicious_users::BanEvasionEvaluation::Likely;
+
+    // ChattiFlexii: in German, and a likely ban evader in red, a possible
+    // one in amber, so it is seen among the messages
+    QString prefix = u"Verdächtig:"_s;
+    const auto prefixColor = likely   ? QColor(0xff, 0x4d, 0x6a)
+                             : evader ? QColor(0xff, 0xaa, 0x00)
+                                      : QColor(0, 0, 255);
     builder.emplace<TextElement>(prefix, MessageElementFlag::Text,
-                                 MessageColor(QColor(0, 0, 255)),
+                                 MessageColor(prefixColor),
                                  FontStyle::ChatMediumBold);
 
     QString headerMessage;
-    if (event.lowTrustStatus == lib::suspicious_users::Status::Restricted)
+    const bool restricted =
+        event.lowTrustStatus == lib::suspicious_users::Status::Restricted;
+    if (restricted)
     {
-        headerMessage = u"Restricted"_s;
+        headerMessage = u"eingeschränkt"_s;
         builder->flags.set(MessageFlag::RestrictedMessage);
     }
     else
     {
-        headerMessage = u"Monitored"_s;
+        headerMessage = u"beobachtet"_s;
         builder->flags.set(MessageFlag::MonitoredMessage);
     }
 
-    auto hasType = [&](lib::suspicious_users::Type type) {
-        return std::ranges::find(event.types, type) != event.types.end();
-    };
-
-    if (hasType(lib::suspicious_users::Type::BanEvaderDetector))
+    if (evader)
     {
-        QString evader;
-        if (event.banEvasionEvaluation ==
-            lib::suspicious_users::BanEvasionEvaluation::Likely)
-        {
-            evader = u"likely"_s;
-        }
-        else
-        {
-            evader = u"possible"_s;
-        }
-
-        headerMessage += u". Detected as " % evader % " ban evader";
+        headerMessage += likely ? u" · vermutlich Bann-Umgehung"_s
+                                : u" · möglicherweise Bann-Umgehung"_s;
     }
 
     if (hasType(lib::suspicious_users::Type::SharedChannelBan))
     {
-        headerMessage += u". Banned in " %
-                         QString::number(event.sharedBanChannelIds.size()) %
-                         u" shared channels";
+        headerMessage += u" · in %1 geteilten Kanälen gebannt"_s.arg(
+            event.sharedBanChannelIds.size());
     }
 
     builder.emplace<TextElement>(headerMessage, MessageElementFlag::Text,
                                  MessageColor::Text);
 
-    builder.setMessageAndSearchText(prefix % u" " % headerMessage);
+    // What to do about it, right there - as in the mod view on twitch.tv
+    const auto login = event.userLogin.qt();
+    const auto action = [&](const QString &text, const QString &command) {
+        builder
+            .emplace<TextElement>(text, MessageElementFlag::Text,
+                                  MessageColor::Link)
+            ->setLink({Link::UserAction, command.arg(login)});
+    };
+    if (restricted)
+    {
+        action(u"Nur beobachten"_s, u"/monitor %1"_s);
+        action(u"Unbedenklich"_s, u"/unrestrict %1"_s);
+    }
+    else
+    {
+        action(u"Einschränken"_s, u"/restrict %1"_s);
+        action(u"Unbedenklich"_s, u"/unmonitor %1"_s);
+    }
+    action(u"Bannen"_s, evader ? u"/ban %1 Bann-Umgehung"_s : u"/ban %1"_s);
+
+    builder.setMessageAndSearchText(prefix % u" " % login % u" " %
+                                    headerMessage);
 
     return builder.release();
 }
@@ -811,26 +831,25 @@ MessagePtr makeSuspiciousUserUpdate(
     switch (event.lowTrustStatus)
     {
         case lib::suspicious_users::Status::None: {
-            builder.emplaceSystemTextAndUpdate(u"removed"_s, text);
+            builder.emplaceSystemTextAndUpdate(u"hat"_s, text);
             builder.appendUser(event.userName, event.userLogin, text);
             builder.emplaceSystemTextAndUpdate(
-                u"from the suspicious user list."_s, text);
+                u"von der Liste der Verdächtigen genommen."_s, text);
         }
         break;
 
         case lib::suspicious_users::Status::ActiveMonitoring: {
-            builder.emplaceSystemTextAndUpdate(u"added"_s, text);
+            builder.emplaceSystemTextAndUpdate(u"beobachtet jetzt"_s, text);
             builder.appendUser(event.userName, event.userLogin, text);
-            builder.emplaceSystemTextAndUpdate(
-                u"as a monitored suspicious chatter."_s, text);
+            builder.emplaceSystemTextAndUpdate(u"als verdächtig."_s, text);
         }
         break;
 
         case lib::suspicious_users::Status::Restricted: {
-            builder.emplaceSystemTextAndUpdate(u"added"_s, text);
+            builder.emplaceSystemTextAndUpdate(u"hat"_s, text);
             builder.appendUser(event.userName, event.userLogin, text);
             builder.emplaceSystemTextAndUpdate(
-                u"as a restricted suspicious chatter."_s, text);
+                u"als verdächtig eingeschränkt."_s, text);
         }
         break;
     }

@@ -61,8 +61,7 @@
                     "trailingSpace": true,
                     "type": "TextElement",
                     "words": [
-                        "Suspicious",
-                        "User:"
+                        "Verdächtig:"
                     ]
                 },
                 {
@@ -77,7 +76,53 @@
                     "trailingSpace": true,
                     "type": "TextElement",
                     "words": [
-                        "Restricted"
+                        "eingeschränkt"
+                    ]
+                },
+                {
+                    "color": "Link",
+                    "flags": "Text",
+                    "link": {
+                        "type": "UserAction",
+                        "value": "/monitor nerixyz"
+                    },
+                    "style": "ChatMedium",
+                    "tooltip": "",
+                    "trailingSpace": true,
+                    "type": "TextElement",
+                    "words": [
+                        "Nur",
+                        "beobachten"
+                    ]
+                },
+                {
+                    "color": "Link",
+                    "flags": "Text",
+                    "link": {
+                        "type": "UserAction",
+                        "value": "/unrestrict nerixyz"
+                    },
+                    "style": "ChatMedium",
+                    "tooltip": "",
+                    "trailingSpace": true,
+                    "type": "TextElement",
+                    "words": [
+                        "Unbedenklich"
+                    ]
+                },
+                {
+                    "color": "Link",
+                    "flags": "Text",
+                    "link": {
+                        "type": "UserAction",
+                        "value": "/ban nerixyz"
+                    },
+                    "style": "ChatMedium",
+                    "tooltip": "",
+                    "trailingSpace": true,
+                    "type": "TextElement",
+                    "words": [
+                        "Bannen"
                     ]
                 }
             ],
@@ -88,8 +133,8 @@
             "id": "",
             "localizedName": "",
             "loginName": "",
-            "messageText": "Suspicious User: Restricted",
-            "searchText": "Suspicious User: Restricted",
+            "messageText": "Verdächtig: nerixyz eingeschränkt",
+            "searchText": "Verdächtig: nerixyz eingeschränkt",
             "serverReceivedTime": "2024-05-14T12:31:47Z",
             "timeoutUser": "",
             "twitchBadgeInfos": {

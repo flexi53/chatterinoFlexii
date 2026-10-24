@@ -74,7 +74,7 @@
                     "trailingSpace": true,
                     "type": "TextElement",
                     "words": [
-                        "added"
+                        "hat"
                     ]
                 },
                 {
@@ -107,11 +107,9 @@
                     "trailingSpace": true,
                     "type": "TextElement",
                     "words": [
-                        "as",
-                        "a",
-                        "restricted",
-                        "suspicious",
-                        "chatter."
+                        "als",
+                        "verdächtig",
+                        "eingeschränkt."
                     ]
                 }
             ],
@@ -122,8 +120,8 @@
             "id": "",
             "localizedName": "",
             "loginName": "uint128",
-            "messageText": "uint128 added nerixyz as a restricted suspicious chatter. ",
-            "searchText": "uint128 added nerixyz as a restricted suspicious chatter. ",
+            "messageText": "uint128 hat nerixyz als verdächtig eingeschränkt. ",
+            "searchText": "uint128 hat nerixyz als verdächtig eingeschränkt. ",
             "serverReceivedTime": "2024-05-14T12:31:47Z",
             "timeoutUser": "",
             "twitchBadgeInfos": {

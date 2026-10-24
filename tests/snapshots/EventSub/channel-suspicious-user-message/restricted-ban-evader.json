@@ -50,7 +50,7 @@
                     "type": "BadgeElement"
                 },
                 {
-                    "color": "#ff0000ff",
+                    "color": "#ffffaa00",
                     "flags": "Text",
                     "link": {
                         "type": "None",
@@ -61,8 +61,7 @@
                     "trailingSpace": true,
                     "type": "TextElement",
                     "words": [
-                        "Suspicious",
-                        "User:"
+                        "Verdächtig:"
                     ]
                 },
                 {
@@ -77,12 +76,56 @@
                     "trailingSpace": true,
                     "type": "TextElement",
                     "words": [
-                        "Restricted.",
-                        "Detected",
-                        "as",
-                        "possible",
-                        "ban",
-                        "evader"
+                        "eingeschränkt",
+                        "·",
+                        "möglicherweise",
+                        "Bann-Umgehung"
+                    ]
+                },
+                {
+                    "color": "Link",
+                    "flags": "Text",
+                    "link": {
+                        "type": "UserAction",
+                        "value": "/monitor nerixyz"
+                    },
+                    "style": "ChatMedium",
+                    "tooltip": "",
+                    "trailingSpace": true,
+                    "type": "TextElement",
+                    "words": [
+                        "Nur",
+                        "beobachten"
+                    ]
+                },
+                {
+                    "color": "Link",
+                    "flags": "Text",
+                    "link": {
+                        "type": "UserAction",
+                        "value": "/unrestrict nerixyz"
+                    },
+                    "style": "ChatMedium",
+                    "tooltip": "",
+                    "trailingSpace": true,
+                    "type": "TextElement",
+                    "words": [
+                        "Unbedenklich"
+                    ]
+                },
+                {
+                    "color": "Link",
+                    "flags": "Text",
+                    "link": {
+                        "type": "UserAction",
+                        "value": "/ban nerixyz Bann-Umgehung"
+                    },
+                    "style": "ChatMedium",
+                    "tooltip": "",
+                    "trailingSpace": true,
+                    "type": "TextElement",
+                    "words": [
+                        "Bannen"
                     ]
                 }
             ],
@@ -93,8 +136,8 @@
             "id": "",
             "localizedName": "",
             "loginName": "",
-            "messageText": "Suspicious User: Restricted. Detected as possible ban evader",
-            "searchText": "Suspicious User: Restricted. Detected as possible ban evader",
+            "messageText": "Verdächtig: nerixyz eingeschränkt · möglicherweise Bann-Umgehung",
+            "searchText": "Verdächtig: nerixyz eingeschränkt · möglicherweise Bann-Umgehung",
             "serverReceivedTime": "2024-05-14T12:31:47Z",
             "timeoutUser": "",
             "twitchBadgeInfos": {

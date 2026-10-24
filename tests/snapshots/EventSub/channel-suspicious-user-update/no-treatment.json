@@ -74,7 +74,7 @@
                     "trailingSpace": true,
                     "type": "TextElement",
                     "words": [
-                        "removed"
+                        "hat"
                     ]
                 },
                 {
@@ -107,11 +107,12 @@
                     "trailingSpace": true,
                     "type": "TextElement",
                     "words": [
-                        "from",
-                        "the",
-                        "suspicious",
-                        "user",
-                        "list."
+                        "von",
+                        "der",
+                        "Liste",
+                        "der",
+                        "Verdächtigen",
+                        "genommen."
                     ]
                 }
             ],
@@ -122,8 +123,8 @@
             "id": "",
             "localizedName": "",
             "loginName": "uint128",
-            "messageText": "uint128 removed nerixyz from the suspicious user list. ",
-            "searchText": "uint128 removed nerixyz from the suspicious user list. ",
+            "messageText": "uint128 hat nerixyz von der Liste der Verdächtigen genommen. ",
+            "searchText": "uint128 hat nerixyz von der Liste der Verdächtigen genommen. ",
             "serverReceivedTime": "2024-05-14T12:31:47Z",
             "timeoutUser": "",
             "twitchBadgeInfos": {

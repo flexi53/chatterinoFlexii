@@ -469,8 +469,17 @@ void Connection::onChannelSuspiciousUserMessage(
     const lib::payload::channel_suspicious_user_message::v1::Payload &payload)
 {
     // monitored chats are received over irc; in the future, we will use eventsub instead
-    if (payload.event.lowTrustStatus !=
-        lib::suspicious_users::Status::Restricted)
+    // ChattiFlexii: their message comes over IRC, but where Twitch suspects
+    // ban evasion or a ban in a shared channel, the warning line goes above
+    // it here - the moderator would not know otherwise
+    const bool monitored = payload.event.lowTrustStatus !=
+                           lib::suspicious_users::Status::Restricted;
+    const bool worthSaying =
+        std::ranges::any_of(payload.event.types, [](auto type) {
+            return type == lib::suspicious_users::Type::BanEvaderDetector ||
+                   type == lib::suspicious_users::Type::SharedChannelBan;
+        });
+    if (monitored && !worthSaying)
     {
         qCInfo(LOG) << "Ignoring low trust status message from user"
                     << payload.event.userLogin.qt() << "because status is"
@@ -493,11 +502,17 @@ void Connection::onChannelSuspiciousUserMessage(
 
     auto time = chronoToQDateTime(metadata.messageTimestamp);
     auto header = makeSuspiciousUserMessageHeader(channel, time, payload.event);
-    auto body = makeSuspiciousUserMessageBody(channel, time, payload.event);
+    // A monitored message itself arrives over IRC - only the warning here
+    auto body = monitored ? MessagePtr()
+                          : makeSuspiciousUserMessageBody(channel, time,
+                                                          payload.event);
 
     runInGuiThread([channel, header, body] {
         channel->addMessage(header, MessageContext::Original);
-        channel->addMessage(body, MessageContext::Original);
+        if (body)
+        {
+            channel->addMessage(body, MessageContext::Original);
+        }
     });
 }
 
