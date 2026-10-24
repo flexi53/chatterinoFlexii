@@ -13,6 +13,7 @@
 #include "providers/twitch/TwitchChannel.hpp"
 #include "singletons/WindowManager.hpp"
 #include "util/Twitch.hpp"
+#include "widgets/dialogs/AdsWindow.hpp"
 #include "widgets/dialogs/CrossBanWindow.hpp"
 #include "widgets/dialogs/ModLogWindow.hpp"
 #include "widgets/dialogs/StreamManageWindow.hpp"
@@ -311,6 +312,19 @@ QString editor(const CommandContext &ctx)
 QString uneditor(const CommandContext &ctx)
 {
     return editorRole(ctx, false);
+}
+
+QString ads(const CommandContext &ctx)
+{
+    if (!usable(ctx, false))
+    {
+        return "";
+    }
+    auto *window =
+        new AdsWindow(ctx.twitchChannel->getName(), ctx.twitchChannel->roomId(),
+                      ctx.twitchChannel->isBroadcaster(), mainWindow());
+    window->showNear(mainWindow());
+    return "";
 }
 
 QString streamInfo(const CommandContext &ctx)

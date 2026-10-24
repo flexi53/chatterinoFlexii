@@ -919,6 +919,8 @@ set(SOURCE_FILES
         widgets/dialogs/ModerationAssistantPopup.hpp
         widgets/dialogs/TwitchActionsPopup.cpp
         widgets/dialogs/TwitchActionsPopup.hpp
+        widgets/dialogs/AdsWindow.cpp
+        widgets/dialogs/AdsWindow.hpp
         widgets/dialogs/CrossBanWindow.cpp
         widgets/dialogs/CrossBanWindow.hpp
         widgets/dialogs/ModLogWindow.cpp

@@ -465,7 +465,7 @@ void SplitHeader::initializeLayout()
         },
         this, {4, 4});
     this->modToolsButton_->setToolTip(
-        "Mod-Werkzeuge: Entbannungsanträge, Mod-Log, Titel und Kategorie");
+        "Mod-Werkzeuge: Entbannungsanträge, Mod-Log, Titel und Kategorie, Werbung");
     this->clearButton_ = new ClearChatButton(this);
     this->clearButton_->hide();
     this->pinButton_ = new SvgButton(
@@ -649,8 +649,8 @@ void SplitHeader::initializeLayout()
             for (const auto &[text, command] :
                  {std::pair{"Entbannungsanträge …", "/unbanrequests"},
                   std::pair{"Mod-Log …", "/modlogs"},
-                  std::pair{"Titel, Kategorie und Werbung …",
-                            "/streaminfo"}})
+                  std::pair{"Titel und Kategorie …", "/streaminfo"},
+                  std::pair{"Werbung …", "/ads"}})
             {
                 menu.addAction(QString::fromUtf8(text),
                                [this, command = QString::fromUtf8(command)] {
@@ -1073,7 +1073,8 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             for (const auto &[text, command] :
                  {std::pair{"Entbannungsanträge …", "/unbanrequests"},
                   std::pair{"Mod-Log …", "/modlogs"},
-                  std::pair{"Titel, Kategorie und Werbung …", "/streaminfo"}})
+                  std::pair{"Titel und Kategorie …", "/streaminfo"},
+                  std::pair{"Werbung …", "/ads"}})
             {
                 if (headerparts::isShown(headerparts::Part::ModTools))
                 {

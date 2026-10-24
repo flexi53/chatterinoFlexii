@@ -35,5 +35,7 @@ QString uneditor(const CommandContext &ctx);
 /// /streaminfo - title, category and ad breaks, for the broadcaster and
 /// editors
 QString streamInfo(const CommandContext &ctx);
+/// /ads - minutes of ads an hour, and an ad break now
+QString ads(const CommandContext &ctx);
 
 }  // namespace chatterino::commands

@@ -7,17 +7,13 @@
 #include "providers/twitch/api/ModGql.hpp"
 #include "providers/twitch/TitleHistory.hpp"
 
-#include <QCheckBox>
-#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QLocale>
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
-#include <QSpinBox>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -27,7 +23,6 @@ namespace {
 
 constexpr int MAX_TITLE = 140;
 constexpr int SEARCH_DELAY_MS = 350;
-constexpr int AD_LENGTHS[] = {30, 60, 90, 120, 180};
 
 }  // namespace
 
@@ -35,8 +30,8 @@ StreamManageWindow::StreamManageWindow(const QString &channelLogin,
                                        const QString &channelId,
                                        bool isBroadcaster, QWidget *parent)
     : ModToolWindow(QStringLiteral("streamManage"), channelLogin,
-                    QStringLiteral("Titel, Kategorie und Werbung"),
-                    QSize(480, 760), parent)
+                    QStringLiteral("Titel und Kategorie"),
+                    QSize(460, 560), parent)
     , channelId_(channelId)
     , broadcaster_(isBroadcaster)
 {
@@ -79,92 +74,6 @@ StreamManageWindow::StreamManageWindow(const QString &channelLogin,
     this->save_ = this->accentButton(QStringLiteral("Übernehmen"));
     box->addWidget(this->save_, 0, Qt::AlignRight);
 
-    box->addSpacing(6);
-    box->addWidget(new QLabel(QStringLiteral("<b>Werbung jetzt starten</b>")));
-    auto *ads = new QHBoxLayout;
-    ads->setSpacing(4);
-    for (const auto seconds : AD_LENGTHS)
-    {
-        auto *button = this->quietButton(
-            seconds < 60 ? QStringLiteral("%1 s").arg(seconds)
-                         : QStringLiteral("%1 min").arg(seconds / 60.0, 0, 'g',
-                                                        2));
-        QObject::connect(button, &QPushButton::clicked, this,
-                         [this, seconds] {
-                             this->startAd(seconds);
-                         });
-        this->adButtons_.push_back(button);
-        ads->addWidget(button);
-    }
-    ads->addStretch(1);
-    box->addLayout(ads);
-
-    // ChattiFlexii: the ad plan - how long a break, how far apart, and so
-    // how many minutes an hour - and the next break, to push back
-    box->addSpacing(6);
-    box->addWidget(new QLabel(QStringLiteral("<b>Werbeplan</b>")));
-    this->planOn_ = new QCheckBox(QStringLiteral("Werbung nach Plan laufen lassen"));
-    box->addWidget(this->planOn_);
-    auto *plan = new QFormLayout;
-    this->planLength_ = new QSpinBox;
-    this->planLength_->setSuffix(QStringLiteral(" s"));
-    this->planLength_->setSingleStep(30);
-    plan->addRow(QStringLiteral("Länge einer Werbepause"), this->planLength_);
-    this->planEvery_ = new QSpinBox;
-    this->planEvery_->setSuffix(QStringLiteral(" min"));
-    this->planEvery_->setSingleStep(5);
-    plan->addRow(QStringLiteral("Alle"), this->planEvery_);
-    box->addLayout(plan);
-    auto *planRow = new QHBoxLayout;
-    this->planPerHour_ = this->mutedLabel();
-    planRow->addWidget(this->planPerHour_, 1);
-    this->planSave_ = this->quietButton(QStringLiteral("Plan speichern"));
-    planRow->addWidget(this->planSave_);
-    box->addLayout(planRow);
-    auto *nextRow = new QHBoxLayout;
-    this->nextAd_ = this->mutedLabel();
-    nextRow->addWidget(this->nextAd_, 1);
-    this->snooze_ = this->quietButton(QStringLiteral("Verschieben"));
-    nextRow->addWidget(this->snooze_);
-    box->addLayout(nextRow);
-
-    this->tick_ = new QTimer(this);
-    this->tick_->setInterval(1000);
-    QObject::connect(this->tick_, &QTimer::timeout, this, [this] {
-        this->showAdPlan();
-    });
-    for (auto *spin : {this->planLength_, this->planEvery_})
-    {
-        QObject::connect(spin, &QSpinBox::valueChanged, this, [this] {
-            this->showAdPlan();
-        });
-    }
-    QObject::connect(this->planOn_, &QCheckBox::toggled, this, [this] {
-        this->showAdPlan();
-    });
-    QObject::connect(this->planSave_, &QPushButton::clicked, this, [this] {
-        this->saveAdPlan();
-    });
-    QObject::connect(this->snooze_, &QPushButton::clicked, this, [this] {
-        QPointer<StreamManageWindow> self(this);
-        this->snooze_->setEnabled(false);
-        modgql::snoozeAd(
-            this->channelId_,
-            [self] {
-                if (self)
-                {
-                    self->say(QStringLiteral("Werbung verschoben."));
-                    self->loadAdPlan();
-                }
-            },
-            [self](const QString &error) {
-                if (self)
-                {
-                    self->say(error, true);
-                    self->showAdPlan();
-                }
-            });
-    });
 
     this->searchDelay_ = new QTimer(this);
     this->searchDelay_->setSingleShot(true);
@@ -225,10 +134,6 @@ StreamManageWindow::StreamManageWindow(const QString &channelLogin,
     this->showRole();
     this->showHistory();
     this->load();
-    if (this->broadcaster_)
-    {
-        this->loadAdPlan();
-    }
 
     // An editor is only known by asking Twitch
     if (!this->broadcaster_ && modgql::currentLogin())
@@ -241,10 +146,6 @@ StreamManageWindow::StreamManageWindow(const QString &channelLogin,
                 {
                     self->editor_ = editor;
                     self->showRole();
-                    if (editor)
-                    {
-                        self->loadAdPlan();
-                    }
                 }
             },
             [](const QString &) {});
@@ -268,137 +169,20 @@ void StreamManageWindow::showRole()
     else if (!modgql::currentLogin())
     {
         this->role_->setText(QStringLiteral(
-            "Titel, Kategorie und Werbung ändern dürfen bei Twitch nur der "
-            "Streamer und Editoren. Als Editor brauchst du dafür die "
+            "Titel und Kategorie ändern dürfen bei Twitch nur der Streamer "
+            "und Editoren. Als Editor brauchst du dafür die "
             "Anmeldung unter Einstellungen → Twitch-Extras."));
     }
     else
     {
         this->role_->setText(QStringLiteral(
-            "Titel, Kategorie und Werbung ändern dürfen bei Twitch nur der "
-            "Streamer und Editoren - hier bist du keins von beidem. Anschauen "
+            "Titel und Kategorie ändern dürfen bei Twitch nur der Streamer "
+            "und Editoren - hier bist du keins von beidem. Anschauen "
             "geht trotzdem."));
     }
     this->title_->setReadOnly(!may);
     this->categorySearch_->setEnabled(may);
     this->save_->setEnabled(may);
-    for (auto *button : this->adButtons_)
-    {
-        button->setEnabled(may);
-    }
-}
-
-void StreamManageWindow::loadAdPlan()
-{
-    if (!modgql::currentLogin())
-    {
-        this->nextAd_->setText(QStringLiteral(
-            "Den Werbeplan zeigt Twitch über die Anmeldung unter "
-            "Einstellungen → Twitch-Extras."));
-        return;
-    }
-    QPointer<StreamManageWindow> self(this);
-    modgql::adSchedule(
-        this->channelLogin_,
-        [self](const modgql::AdSchedule &plan) {
-            if (!self)
-            {
-                return;
-            }
-            self->plan_ = plan;
-            self->planLoaded_ = true;
-            // What Twitch allows for this channel
-            self->planLength_->setRange(std::max(30, plan.durationMin),
-                                        std::max(30, plan.durationMax));
-            self->planEvery_->setRange(std::max(1, plan.intervalMin / 60),
-                                       std::max(1, plan.intervalMax / 60));
-            self->planLength_->setValue(plan.durationSeconds);
-            self->planEvery_->setValue(plan.intervalSeconds / 60);
-            self->planOn_->setChecked(plan.enabled);
-            self->tick_->start();
-            self->showAdPlan();
-        },
-        [self](const QString &error) {
-            if (self)
-            {
-                self->nextAd_->setText(error);
-            }
-        });
-}
-
-void StreamManageWindow::showAdPlan()
-{
-    const bool may = this->broadcaster_ || this->editor_;
-    for (QWidget *widget : std::initializer_list<QWidget *>{
-             this->planOn_, this->planLength_, this->planEvery_,
-             this->planSave_})
-    {
-        widget->setEnabled(may && this->planLoaded_);
-    }
-    if (!this->planLoaded_)
-    {
-        this->planPerHour_->clear();
-        this->snooze_->setEnabled(false);
-        return;
-    }
-
-    const auto every = std::max(1, this->planEvery_->value());
-    const auto perHour = this->planLength_->value() * 60.0 / every / 60.0;
-    this->planPerHour_->setText(
-        this->planOn_->isChecked()
-            ? QStringLiteral("≈ %1 Minuten Werbung pro Stunde")
-                  .arg(QLocale(QLocale::German).toString(perHour, 'f', 1))
-            : QStringLiteral("Aus - Werbung nur, wenn jemand sie startet."));
-
-    QString next;
-    if (this->plan_.nextAd.isValid())
-    {
-        const auto left = QDateTime::currentDateTimeUtc().secsTo(
-            this->plan_.nextAd);
-        next = left > 0 ? QStringLiteral("Nächste Werbung in %1:%2 (%3 s)")
-                              .arg(left / 60)
-                              .arg(left % 60, 2, 10, QLatin1Char('0'))
-                              .arg(this->plan_.nextAdSeconds)
-                        : QStringLiteral("Werbung läuft gerade oder gleich.");
-    }
-    else
-    {
-        next = QStringLiteral("Gerade keine Werbung geplant.");
-    }
-    next += QStringLiteral(" · %1 von %2 Snoozes übrig")
-                .arg(this->plan_.snoozesLeft)
-                .arg(this->plan_.snoozesMax);
-    this->nextAd_->setText(next);
-    this->snooze_->setText(
-        this->plan_.snoozeSeconds > 0
-            ? QStringLiteral("Um %1 min verschieben")
-                  .arg(this->plan_.snoozeSeconds / 60)
-            : QStringLiteral("Verschieben"));
-    this->snooze_->setEnabled(may && this->plan_.snoozesLeft > 0 &&
-                              this->plan_.nextAd.isValid());
-}
-
-void StreamManageWindow::saveAdPlan()
-{
-    QPointer<StreamManageWindow> self(this);
-    this->planSave_->setEnabled(false);
-    modgql::setAdSchedule(
-        this->channelId_, this->planOn_->isChecked(),
-        this->planLength_->value(), this->planEvery_->value() * 60,
-        [self] {
-            if (self)
-            {
-                self->say(QStringLiteral("Werbeplan gespeichert."));
-                self->loadAdPlan();
-            }
-        },
-        [self](const QString &error) {
-            if (self)
-            {
-                self->say(error, true);
-                self->showAdPlan();
-            }
-        });
 }
 
 void StreamManageWindow::showHistory()
@@ -536,59 +320,6 @@ void StreamManageWindow::save()
                                 this->chosen_.name, this->info_.language, done,
                                 failed);
     }
-}
-
-void StreamManageWindow::startAd(int seconds)
-{
-    // It cuts into the stream for everyone watching - asked once more
-    if (QMessageBox::question(
-            this, QStringLiteral("Werbung starten"),
-            QStringLiteral("Jetzt %1 Sekunden Werbung in #%2 starten?")
-                .arg(seconds)
-                .arg(this->channelLogin_)) != QMessageBox::Yes)
-    {
-        return;
-    }
-    QPointer<StreamManageWindow> self(this);
-    this->say(QStringLiteral("Startet …"));
-    if (this->broadcaster_)
-    {
-        modhelix::startOwnCommercial(
-            this->channelId_, seconds, this,
-            [self, seconds](int retryAfter) {
-                if (self)
-                {
-                    self->say(
-                        retryAfter > 0
-                            ? QStringLiteral("%1 s Werbung läuft. Die nächste "
-                                             "geht in %2 Minuten.")
-                                  .arg(seconds)
-                                  .arg((retryAfter + 59) / 60)
-                            : QStringLiteral("%1 s Werbung läuft.").arg(seconds));
-                }
-            },
-            [self](const QString &error) {
-                if (self)
-                {
-                    self->say(error, true);
-                }
-            });
-        return;
-    }
-    modgql::startAd(
-        this->channelId_, seconds,
-        [self, seconds] {
-            if (self)
-            {
-                self->say(QStringLiteral("%1 s Werbung läuft.").arg(seconds));
-            }
-        },
-        [self](const QString &error) {
-            if (self)
-            {
-                self->say(error, true);
-            }
-        });
 }
 
 }  // namespace chatterino

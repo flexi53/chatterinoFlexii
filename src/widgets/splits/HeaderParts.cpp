@@ -113,7 +113,7 @@ const std::vector<Info> &all()
             .part = Part::ModTools,
             .id = "modTools",
             .name = "Mod-Werkzeuge",
-            .about = "Ein Menü mit Entbannungsanträgen, Mod-Log und Titel, "
+            .about = "Ein Menü mit Entbannungsanträgen, Mod-Log, Titel und "
                      "Kategorie und Werbung - nur wo du Mod bist.",
             .canHide = true,
         },
