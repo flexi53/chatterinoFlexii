@@ -304,6 +304,13 @@ const std::vector<ThemeDescriptor> Theme::builtInThemes{
         .path = ":/themes/Black.json",
         .name = "Black",
     },
+    // ChattiFlexii: its own, in the colours of the logo - plum black, the
+    // violet of the F, gold where something stands out
+    {
+        .key = "ChattiFlexii",
+        .path = ":/themes/ChattiFlexii.json",
+        .name = "ChattiFlexii",
+    },
 };
 
 // Dark is our default & fallback theme
