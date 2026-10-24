@@ -579,6 +579,18 @@ public:
                                             ""};
     QStringSetting modAlertSoundSuggestion = {
         "/moderation/alerts/soundSuggestion", "builtin:glocke"};
+    /// ChattiFlexii: a reason sent along with the timeout or ban an alert
+    /// window gives - the person sees it - one per kind of alert
+    BoolSetting modAlertSendReason = {"/moderation/alerts/sendReason", true};
+    QStringSetting modAlertReasonRepeat = {"/moderation/alerts/reasonRepeat",
+                                           "Bitte nicht spammen"};
+    QStringSetting modAlertReasonEmote = {"/moderation/alerts/reasonEmote",
+                                          "Bitte keinen Emote-Spam"};
+    QStringSetting modAlertReasonWord = {"/moderation/alerts/reasonWord",
+                                         "Bitte achte auf deine Wortwahl"};
+    QStringSetting modAlertReasonSuggestion = {
+        "/moderation/alerts/reasonSuggestion",
+        "Bitte halte dich an die Chatregeln"};
     /// The size alert windows open with, as the moderator last dragged one
     /// to. 0 leaves that side to the window.
     IntSetting modAlertWidth = {"/moderation/alerts/width", 0};

@@ -54,6 +54,7 @@
 #include <QHash>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPainter>
 #include <QPropertyAnimation>
 #include <QPainterPath>
@@ -402,6 +403,13 @@ ModAlertPopup::ModAlertPopup(QString channel, QString login, QWidget *parent)
     layout->setContentsMargins(margin, margin, margin, margin);
     layout->setSpacing(uistyle::compact() ? 5 : 8);
 
+    // ChattiFlexii: a strip in the alert's colour, so the kind is told at a
+    // glance before anything is read
+    this->stripe_ = new QFrame;
+    this->stripe_->setFixedHeight(3);
+    this->stripe_->hide();
+    layout->addWidget(this->stripe_);
+
     // Who it is, laid out like the top of a user card
     auto *head = new QHBoxLayout;
     head->setSpacing(12);
@@ -426,6 +434,38 @@ ModAlertPopup::ModAlertPopup(QString channel, QString login, QWidget *parent)
     who->addWidget(this->headline_);
     who->addStretch(1);
     head->addLayout(who, 1);
+
+    // ChattiFlexii: where it happens, top right - with many channels open
+    // the first thing to know
+    {
+        auto *where = new QHBoxLayout;
+        where->setSpacing(6);
+        this->channelAvatar_ = new QLabel;
+        this->channelAvatar_->setFixedSize(20, 20);
+        where->addWidget(this->channelAvatar_);
+        this->channelName_ =
+            new QLabel(QStringLiteral("#%1").arg(this->channel_));
+        auto font = this->channelName_->font();
+        font.setBold(true);
+        this->channelName_->setFont(font);
+        where->addWidget(this->channelName_);
+        head->addLayout(where);
+        head->setAlignment(where, Qt::AlignTop);
+
+        const auto ratio = this->devicePixelRatioF();
+        const auto side = qRound(20 * ratio);
+        QPointer<QLabel> avatar(this->channelAvatar_);
+        profilepictures::pixmap(this->channel_, side, this,
+                                [avatar, side, ratio](const QPixmap &picture) {
+                                    if (!avatar)
+                                    {
+                                        return;
+                                    }
+                                    auto round = roundPixmap(picture, side);
+                                    round.setDevicePixelRatio(ratio);
+                                    avatar->setPixmap(round);
+                                });
+    }
     layout->addLayout(head);
 
     // Why the window came up, set off in the alert's colour so it is taken in
@@ -490,6 +530,31 @@ ModAlertPopup::ModAlertPopup(QString channel, QString login, QWidget *parent)
 
     this->countdownBar_ = new CountdownBar(this);
     layout->addWidget(this->countdownBar_);
+
+    // ChattiFlexii: the reason that goes along with a timeout or ban,
+    // filled in for this kind of alert and to be changed for this case
+    this->reasonRow_ = new QWidget;
+    {
+        auto *row = new QHBoxLayout(this->reasonRow_);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+        auto *label = new QLabel(QStringLiteral("Grund"));
+        label->setToolTip(QStringLiteral(
+            "Geht mit dem Timeout oder Bann mit - die Person sieht ihn. "
+            "Vorausgefüllt mit dem Grund für diese Alarm-Art "
+            "(Einstellungen → Mod-Alarme); leer heißt ohne Grund."));
+        row->addWidget(label);
+        this->reasonEdit_ = new QLineEdit;
+        this->reasonEdit_->setMaxLength(400);
+        this->reasonEdit_->setClearButtonEnabled(true);
+        row->addWidget(this->reasonEdit_, 1);
+        QObject::connect(this->reasonEdit_, &QLineEdit::textEdited, this,
+                         [this] {
+                             this->reasonEdited_ = true;
+                         });
+    }
+    this->reasonRow_->setVisible(getSettings()->modAlertSendReason);
+    layout->addWidget(this->reasonRow_);
 
     // A button for each action there is - the one recommended lit up in the
     // alert's colour - and the way out at the right end
@@ -994,6 +1059,14 @@ void ModAlertPopup::setReason(const QString &reason, const QString &details,
             .arg(color.name(),
                  this->theme->messages.textColors.system.name()));
     this->reasonTag_->setStyleSheet(reasonTagStyle(color));
+    this->stripe_->setStyleSheet(
+        QStringLiteral("background: %1; border-radius: 1px;").arg(color.name()));
+    this->stripe_->show();
+    // The reason for this kind, unless it was changed here already
+    if (!this->reasonEdited_)
+    {
+        this->reasonEdit_->setText(this->reasonText());
+    }
     if (auto *glow = qobject_cast<QGraphicsDropShadowEffect *>(
             this->reasonTag_->graphicsEffect()))
     {
@@ -1483,24 +1556,9 @@ void ModAlertPopup::warn()
 {
     // What this alert is about, as a first offer - changed or replaced in
     // the window that opens
-    QString suggestion;
-    switch (this->kind_)
-    {
-        case Kind::RepeatedMessage:
-            suggestion = QStringLiteral(
-                "Bitte schreib nicht immer wieder dasselbe");
-            break;
-        case Kind::EmoteSpam:
-            suggestion = QStringLiteral("Bitte flute den Chat nicht mit "
-                                        "Emotes");
-            break;
-        case Kind::Word:
-            suggestion = QStringLiteral("Bitte achte auf deine Wortwahl");
-            break;
-        case Kind::Suggestion:
-            suggestion = QStringLiteral("Bitte halte dich an die Chatregeln");
-            break;
-    }
+    // The same reason a timeout from this window sends along
+    const auto edited = this->reasonEdit_->text().trimmed();
+    const auto suggestion = edited.isEmpty() ? this->reasonText() : edited;
 
     auto *dialog = new WarnDialog(this->login_, this, suggestion);
     const auto channel = this->channel_;
@@ -1530,6 +1588,23 @@ void ModAlertPopup::warn()
     dialog->show();
 }
 
+QString ModAlertPopup::reasonText() const
+{
+    const auto *settings = getSettings();
+    switch (this->kind_)
+    {
+        case Kind::RepeatedMessage:
+            return settings->modAlertReasonRepeat.getValue().trimmed();
+        case Kind::EmoteSpam:
+            return settings->modAlertReasonEmote.getValue().trimmed();
+        case Kind::Word:
+            return settings->modAlertReasonWord.getValue().trimmed();
+        case Kind::Suggestion:
+            return settings->modAlertReasonSuggestion.getValue().trimmed();
+    }
+    return {};
+}
+
 void ModAlertPopup::act(int action)
 {
     auto channel = getApp()->getTwitch()->getChannelOrEmpty(this->channel_);
@@ -1543,14 +1618,24 @@ void ModAlertPopup::act(int action)
                 commands.append(QStringLiteral("/delete %1").arg(id));
             }
         }
-        else if (action > 0)
-        {
-            commands.append(
-                QStringLiteral("/timeout %1 %2").arg(this->login_).arg(action));
-        }
         else
         {
-            commands.append(QStringLiteral("/ban %1").arg(this->login_));
+            // ChattiFlexii: with the reason set for this kind of alert, so
+            // the person sees why - Mod-Alarme, in each kind's tab
+            const auto reason = getSettings()->modAlertSendReason
+                                    ? this->reasonEdit_->text().trimmed()
+                                    : QString();
+            auto command =
+                action > 0
+                    ? QStringLiteral("/timeout %1 %2")
+                          .arg(this->login_)
+                          .arg(action)
+                    : QStringLiteral("/ban %1").arg(this->login_);
+            if (!reason.isEmpty())
+            {
+                command += u' ' + reason;
+            }
+            commands.append(command);
         }
 
         for (auto command : commands)

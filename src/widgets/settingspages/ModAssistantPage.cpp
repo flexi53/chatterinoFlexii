@@ -389,6 +389,12 @@ ModAssistantPage::ModAssistantPage(Part part)
         "Gründe steht unter Buttons. Eine Verwarnung zählt als erledigt, beim "
         "nächsten Mal wird die nächste Stufe vorgeschlagen."));
     general->addWidget(this->createCheckBox(
+        "Grund beim Timeout und Bann mitschicken",
+        getSettings()->modAlertSendReason,
+        "Ein Timeout oder Bann aus dem Alarm-Fenster bekommt einen Grund "
+        "mit, den die Person sieht - etwa „Bitte nicht spammen“. Welcher, "
+        "stellst du im Reiter der jeweiligen Alarm-Art ein."));
+    general->addWidget(this->createCheckBox(
         "Immer im Vordergrund, auch über anderen Programmen",
         getSettings()->modAlertAlwaysOnTop,
         "Das Fenster liegt über jedem Programm, auch wenn gerade der Browser "
@@ -571,6 +577,30 @@ ModAssistantPage::ModAssistantPage(Part part)
                 true);
     };
 
+    // ChattiFlexii: the reason a timeout or ban from this kind of alert
+    // sends along
+    const auto addReason = [this](QVBoxLayout *layout, QStringSetting &setting) {
+        addHeading(layout, "Grund");
+        auto *edit = new QLineEdit(setting.getValue());
+        edit->setPlaceholderText(setting.getDefaultValue());
+        edit->setMaxLength(400);
+        edit->setToolTip(
+            "Geht mit jedem Timeout und Bann aus diesem Alarm mit - die "
+            "Person sieht ihn. Auch „Verwarnen“ schlägt ihn vor. Leer heißt: "
+            "ohne Grund.");
+        QObject::connect(edit, &QLineEdit::textChanged, this,
+                         [&setting](const QString &text) {
+                             setting.setValue(text);
+                         });
+        auto *form = new QFormLayout;
+        form->addRow("Grund beim Timeout und Bann", edit);
+        layout->addLayout(form);
+        addText(layout,
+                "Mitgeschickt wird er nur, wenn unter „Allgemein“ der Schalter "
+                "dafür an ist.",
+                true);
+    };
+
     // ----- Vorschläge -----
     addText(suggestions,
             "Der Assistent lernt aus Timeouts und Banns, die Mods in deinen "
@@ -600,6 +630,7 @@ ModAssistantPage::ModAssistantPage(Part part)
 
     addColor(suggestions, getSettings()->modAlertColorSuggestion,
              ModAlertPopup::Kind::Suggestion);
+    addReason(suggestions, getSettings()->modAlertReasonSuggestion);
     addSound(suggestions, getSettings()->modAlertSoundSuggestion);
 
     addHeading(suggestions, "Testen");
@@ -683,6 +714,7 @@ ModAssistantPage::ModAssistantPage(Part part)
 
     addColor(repeats, getSettings()->modAlertColorRepeat,
              ModAlertPopup::Kind::RepeatedMessage);
+    addReason(repeats, getSettings()->modAlertReasonRepeat);
     addSound(repeats, getSettings()->modAlertSoundRepeat);
 
     addHeading(repeats, "Testen");
@@ -793,6 +825,7 @@ ModAssistantPage::ModAssistantPage(Part part)
 
     addColor(emotes, getSettings()->modAlertColorEmote,
              ModAlertPopup::Kind::EmoteSpam);
+    addReason(emotes, getSettings()->modAlertReasonEmote);
     addSound(emotes, getSettings()->modAlertSoundEmote);
 
     addHeading(emotes, "Testen");
@@ -972,6 +1005,7 @@ ModAssistantPage::ModAssistantPage(Part part)
 
     addColor(words, getSettings()->modAlertColorWord,
              ModAlertPopup::Kind::Word);
+    addReason(words, getSettings()->modAlertReasonWord);
     addSound(words, getSettings()->modAlertSoundWord);
 
     addHeading(words, "Testen");

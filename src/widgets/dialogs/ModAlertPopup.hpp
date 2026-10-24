@@ -22,6 +22,7 @@
 class QFrame;
 class QHBoxLayout;
 class QLabel;
+class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
 
@@ -185,6 +186,9 @@ private:
     /// The messages a delete takes down
     QStringList deleteIds_;
     Kind kind_ = Kind::Suggestion;
+    /// ChattiFlexii: the reason set for this kind of alert, sent along with
+    /// a timeout or ban and offered for a warning
+    QString reasonText() const;
     bool test_ = false;
     /// Whether the window has come up once, so only that plays the ping
     bool announced_ = false;
@@ -195,6 +199,16 @@ private:
     Label *name_{};
     QLabel *details_{};
     QLabel *headline_{};
+    /// ChattiFlexii: which channel it is about, top right, and a strip in
+    /// the alert's colour along the top
+    QLabel *channelAvatar_{};
+    QLabel *channelName_{};
+    QFrame *stripe_{};
+    /// The reason sent along with a timeout or ban - the one set for this
+    /// kind of alert, changed here for this case
+    QWidget *reasonRow_{};
+    QLineEdit *reasonEdit_{};
+    bool reasonEdited_ = false;
     QFrame *reasonBox_{};
     QLabel *reasonTag_{};
     QLabel *reason_{};
