@@ -4,11 +4,15 @@
 
 #include "widgets/settingspages/ChattiBadgePage.hpp"
 
+#include "controllers/accounts/AccountController.hpp"
 #include "providers/chattibadges/ChattiBadges.hpp"
+#include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchWebBadges.hpp"
 #include "singletons/Settings.hpp"
 #include "widgets/settingspages/SettingWidget.hpp"
 
+#include <QCheckBox>
+#include <QColorDialog>
 #include <QDateTime>
 #include <QFileDialog>
 #include <QMovie>
@@ -18,6 +22,7 @@
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
 #include <QPixmap>
 #include <QPointer>
 #include <QPushButton>
@@ -108,6 +113,137 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
     standing->setWordWrap(true);
     standing->hide();
     layout.addWidget(standing, {"badge", "supporter", "chatti"});
+
+    // ChattiFlexii: a supporter's name in the chat, in a colour or a
+    // gradient of their own - shown in every ChattiFlexii
+    auto *paintBox = new QWidget;
+    // Puts the colours kept on the server into the fields, once known
+    auto fillPaint = std::make_shared<std::function<void(QStringList)>>();
+    {
+        auto *box = new QVBoxLayout(paintBox);
+        box->setContentsMargins(0, 8, 0, 0);
+        auto *title = new QLabel("<b>Dein Name im Chat</b> (Supporter)");
+        title->setTextFormat(Qt::RichText);
+        box->addWidget(title);
+        auto *about = new QLabel(
+            "Eine Farbe oder ein Farbverlauf für deinen Namen, in jedem "
+            "ChattiFlexii zu sehen. Wer einen 7TV-Paint hat, behält den.");
+        about->setWordWrap(true);
+        box->addWidget(about);
+        auto *row = new QHBoxLayout;
+        auto *first = new QPushButton;
+        auto *gradient = new QCheckBox("Verlauf zu");
+        auto *second = new QPushButton;
+        auto *preview = new QLabel;
+        auto *save = new QPushButton("Speichern");
+        auto *drop = new QPushButton("Entfernen");
+        row->addWidget(first);
+        row->addWidget(gradient);
+        row->addWidget(second);
+        row->addWidget(preview, 1);
+        row->addWidget(save);
+        row->addWidget(drop);
+        box->addLayout(row);
+
+        auto colors = std::make_shared<std::pair<QColor, QColor>>(
+            QColor("#e177ff"), QColor("#f5c542"));
+        const auto show = [=] {
+            for (auto [button, color] :
+                 {std::pair{first, colors->first},
+                  std::pair{second, colors->second}})
+            {
+                button->setText(color.name());
+                button->setStyleSheet(
+                    QStringLiteral("background:%1; color:%2;")
+                        .arg(color.name(),
+                             color.lightnessF() > 0.6 ? "#000" : "#fff"));
+            }
+            second->setEnabled(gradient->isChecked());
+            // The name as it will look
+            const auto name =
+                getApp()->getAccounts()->twitch.getCurrent()->getUserName();
+            QFont font = preview->font();
+            font.setBold(true);
+            const QFontMetrics metrics(font);
+            const auto width = std::max(1, metrics.horizontalAdvance(name));
+            QPixmap picture(width + 4, metrics.height() + 2);
+            picture.fill(Qt::transparent);
+            QPainter painter(&picture);
+            painter.setFont(font);
+            QLinearGradient brush(0, 0, width, 0);
+            brush.setColorAt(0, colors->first);
+            brush.setColorAt(1, gradient->isChecked() ? colors->second
+                                                      : colors->first);
+            painter.setPen(QPen(QBrush(brush), 1));
+            painter.drawText(QRect(2, 0, width + 2, metrics.height() + 2),
+                             Qt::AlignVCenter, name);
+            painter.end();
+            preview->setPixmap(picture);
+        };
+        for (auto [button, which] :
+             {std::pair{first, true}, std::pair{second, false}})
+        {
+            QObject::connect(button, &QPushButton::clicked, paintBox,
+                             [=] {
+                                 auto &color =
+                                     which ? colors->first : colors->second;
+                                 const auto picked = QColorDialog::getColor(
+                                     color, paintBox, "Farbe für deinen Namen");
+                                 if (picked.isValid())
+                                 {
+                                     color = picked;
+                                     show();
+                                 }
+                             });
+        }
+        QObject::connect(gradient, &QCheckBox::toggled, paintBox, show);
+        QObject::connect(save, &QPushButton::clicked, paintBox, [=] {
+            QStringList list{colors->first.name()};
+            if (gradient->isChecked())
+            {
+                list.append(colors->second.name());
+            }
+            save->setEnabled(false);
+            chattibadges::setPaint(
+                list, 90, paintBox,
+                [=] {
+                    save->setEnabled(true);
+                    status->setText("Gespeichert - gleich in jedem "
+                                    "ChattiFlexii zu sehen.");
+                    getApp()->getChattiBadges()->reload();
+                },
+                [=](const QString &error) {
+                    save->setEnabled(true);
+                    status->setText(error);
+                });
+        });
+        QObject::connect(drop, &QPushButton::clicked, paintBox, [=] {
+            chattibadges::removePaint(
+                paintBox,
+                [=] {
+                    status->setText("Deine Namensfarbe ist entfernt.");
+                    getApp()->getChattiBadges()->reload();
+                },
+                [=](const QString &error) {
+                    status->setText(error);
+                });
+        });
+        *fillPaint = [=](const QStringList &kept) {
+            if (!kept.value(0).isEmpty())
+            {
+                colors->first = QColor(kept.value(0));
+            }
+            gradient->setChecked(kept.size() > 1);
+            if (kept.size() > 1)
+            {
+                colors->second = QColor(kept.value(1));
+            }
+            show();
+        };
+        show();
+    }
+    paintBox->hide();
+    layout.addWidget(paintBox, {"badge", "supporter", "farbe", "name"});
 
     // The queue, for whoever may approve
     auto *queueTitle = new QLabel("<b>Warten auf Freigabe</b>");
@@ -216,6 +352,11 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
                 remove->setEnabled(!me.pending.isEmpty() ||
                                    !me.approved.isEmpty());
                 standing->setVisible(me.supporter);
+                paintBox->setVisible(me.supporter);
+                if (me.supporter)
+                {
+                    (*fillPaint)(me.paintColors);
+                }
                 standing->setText("Du bist Supporter - du trägst das goldene "
                                   "Badge. Danke!");
                 queueHeadWidget->setVisible(me.isAdmin);

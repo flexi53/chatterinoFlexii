@@ -153,8 +153,21 @@ std::shared_ptr<Paint> SeventvPaints::getPaint(const QString &userName,
         {
             return it->second;
         }
+        // ChattiFlexii: a supporter's own colour, where 7TV has none
+        const auto chatti = this->chattiPaintMap_.find(userName);
+        if (chatti != this->chattiPaintMap_.end())
+        {
+            return chatti->second;
+        }
     }
     return nullptr;
+}
+
+void SeventvPaints::setChattiPaints(
+    std::unordered_map<QString, std::shared_ptr<Paint>> paints)
+{
+    std::unique_lock lock(this->mutex_);
+    this->chattiPaintMap_ = std::move(paints);
 }
 
 void SeventvPaints::addPaint(const QJsonObject &paintJson)

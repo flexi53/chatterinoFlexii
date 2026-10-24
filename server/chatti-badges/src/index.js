@@ -225,9 +225,18 @@ async function handle(request, env) {
             };
         }
         const status = await readStatus(env);
+        // Supporters' name colours, by login - only while they are one
+        const supporters = await readSupporters(env);
+        const paints = {};
+        for (const [id, paint] of Object.entries(await readPaints(env))) {
+            if (id in supporters && paint.login) {
+                paints[paint.login] = { colors: paint.colors, angle: paint.angle };
+            }
+        }
         return json({
             users,
             status,
+            paints,
             statusImages: {
                 user: imageUrl(origin, "flexii", STATUS_IMAGES.user),
                 supporter: imageUrl(origin, "flexii", STATUS_IMAGES.supporter),
@@ -296,6 +305,7 @@ async function handle(request, env) {
                          : null,
             isAdmin: isAdmin(env, user),
             supporter: user.id in (await readSupporters(env)),
+            paint: (await readPaints(env))[user.id] || null,
         });
     }
 
@@ -451,6 +461,38 @@ async function handle(request, env) {
         return json({ removed: true });
     }
 
+    // A supporter's name colour: one colour, or two or three as a gradient
+    if (method === "POST" && parts.length === 1 && parts[0] === "paint") {
+        if (!(user.id in (await readSupporters(env)))) {
+            return fail(403, "Nur für Supporter.");
+        }
+        let body;
+        try {
+            body = await request.json();
+        } catch (e) {
+            return fail(400, "Unlesbar.");
+        }
+        const colors = (Array.isArray(body.colors) ? body.colors : [])
+            .map((c) => String(c))
+            .filter((c) => /^#[0-9a-fA-F]{6}$/.test(c))
+            .slice(0, 3);
+        if (colors.length === 0) {
+            return fail(400, "Keine Farbe.");
+        }
+        const angle = Math.max(0, Math.min(359, Math.round(Number(body.angle) || 90)));
+        const paints = await readPaints(env);
+        paints[user.id] = { login: user.login, colors, angle };
+        await env.BADGES.put("paints", JSON.stringify(paints));
+        return json({ paint: paints[user.id] });
+    }
+
+    if (method === "DELETE" && parts.length === 1 && parts[0] === "paint") {
+        const paints = await readPaints(env);
+        delete paints[user.id];
+        await env.BADGES.put("paints", JSON.stringify(paints));
+        return json({ removed: true });
+    }
+
     // The payments Ko-fi told of, newest first
     if (method === "GET" && parts.length === 1 && parts[0] === "donations") {
         if (!isAdmin(env, user)) {
@@ -496,6 +538,11 @@ async function handle(request, env) {
 const SUPPORT_AMOUNT = 5;
 /// How many payments the list keeps
 const KEEP_DONATIONS = 500;
+
+/// Supporters' name colours by Twitch id: {login, colors, angle}
+async function readPaints(env) {
+    return (await env.BADGES.get("paints", "json")) || {};
+}
 
 async function readDonations(env) {
     return (await env.BADGES.get("donations", "json")) || [];

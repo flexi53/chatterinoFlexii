@@ -31,6 +31,11 @@ public:
 
     std::shared_ptr<Paint> getPaint(const QString &userName, bool kick) const;
 
+    /// ChattiFlexii: the name colours supporters chose, by Twitch login -
+    /// drawn where someone has no 7TV paint of their own
+    void setChattiPaints(
+        std::unordered_map<QString, std::shared_ptr<Paint>> paints);
+
 private:
     // Mutex for both `paintMap_` and `knownPaints_`
     mutable std::shared_mutex mutex_;
@@ -41,6 +46,8 @@ private:
     std::unordered_map<QString, std::shared_ptr<Paint>> twitchPaintMap_;
     // paint-id => paint
     std::unordered_map<QString, std::shared_ptr<Paint>> knownPaints_;
+    // user-name => the paint a ChattiFlexii supporter chose
+    std::unordered_map<QString, std::shared_ptr<Paint>> chattiPaintMap_;
 };
 
 }  // namespace chatterino

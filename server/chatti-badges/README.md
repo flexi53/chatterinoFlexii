@@ -54,6 +54,7 @@ admin's own upload is approved at once.
 | `GET /supporters` | admins | who is a supporter |
 | `POST /supporters/<login>`, `DELETE /supporters/<id>` | admins | makes someone a supporter, by Twitch name, or no longer |
 
+| `POST /paint`, `DELETE /paint` | supporters | one's name colour: `{"colors": ["#e177ff", "#f5c542"], "angle": 90}` - one colour, or up to three as a gradient; shown in `GET /badges` as `paints` by login |
 | `GET /support` | everyone | the Ko-fi page to become a supporter (`url`, empty until set) and from how many euros on |
 | `POST /kofi` | Ko-fi | Ko-fi's webhook: from 5 euros on, the Twitch name in the message (or the name it was paid under) becomes a supporter |
 | `GET /donations` | admins | the payments Ko-fi told of |

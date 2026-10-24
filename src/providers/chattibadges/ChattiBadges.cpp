@@ -11,6 +11,8 @@
 #include "controllers/accounts/AccountController.hpp"
 #include "messages/Emote.hpp"
 #include "messages/Image.hpp"
+#include "providers/seventv/SeventvPaints.hpp"
+#include "providers/seventv/paints/LinearGradientPaint.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "singletons/Settings.hpp"
 #include "util/PostToThread.hpp"
@@ -277,6 +279,49 @@ void ChattiBadges::reload()
                 }
             }
 
+            // ChattiFlexii: supporters' name colours, drawn the way 7TV
+            // paints are - one colour, or a gradient of up to three
+            std::unordered_map<QString, std::shared_ptr<Paint>> paints;
+            const auto painted = answer.value("paints").toObject();
+            for (auto it = painted.begin(); it != painted.end(); ++it)
+            {
+                const auto paint = it.value().toObject();
+                const auto colors = paint.value("colors").toArray();
+                if (colors.isEmpty())
+                {
+                    continue;
+                }
+                QGradientStops stops;
+                for (int i = 0; i < colors.size(); ++i)
+                {
+                    const QColor color(colors.at(i).toString());
+                    if (!color.isValid())
+                    {
+                        continue;
+                    }
+                    stops.append(
+                        {colors.size() == 1 ? 0.0 : double(i) / (colors.size() - 1),
+                         color});
+                }
+                if (stops.size() == 1)
+                {
+                    stops.append({1.0, stops.first().second});
+                }
+                if (stops.isEmpty())
+                {
+                    continue;
+                }
+                const auto login = it.key().toLower();
+                paints.emplace(
+                    login, std::make_shared<LinearGradientPaint>(
+                               QStringLiteral("ChattiFlexii-Supporter"),
+                               QStringLiteral("chatti:") + login, std::nullopt,
+                               stops, false,
+                               float(paint.value("angle").toDouble(90)),
+                               std::vector<PaintDropShadow>{}));
+            }
+            getApp()->getSeventvPaints()->setChattiPaints(std::move(paints));
+
             std::unique_lock lock(this->mutex_);
             this->badgeMap_ = std::move(badgeMap);
             this->statusMap_ = std::move(statusMap);
@@ -341,14 +386,21 @@ void me(QObject *caller, std::function<void(const Me &)> done, Failed failed)
     send(
         std::move(*built), caller,
         [done](const QJsonObject &answer) {
-            done(Me{
+            Me me{
                 .userId = answer.value("userId").toString(),
                 .login = answer.value("login").toString(),
                 .approved = answer.value("approved").toString(),
                 .pending = answer.value("pending").toString(),
                 .isAdmin = answer.value("isAdmin").toBool(),
                 .supporter = answer.value("supporter").toBool(),
-            });
+            };
+            const auto paint = answer.value("paint").toObject();
+            for (const auto &color : paint.value("colors").toArray())
+            {
+                me.paintColors.append(color.toString());
+            }
+            me.paintAngle = paint.value("angle").toInt(90);
+            done(me);
         },
         failed);
 }
@@ -531,6 +583,45 @@ void removeSupporter(const QString &userId, QObject *caller,
             {
                 badges->reload();
             }
+            done();
+        },
+        failed);
+}
+
+void setPaint(const QStringList &colors, int angle, QObject *caller,
+              std::function<void()> done, Failed failed)
+{
+    auto built = request(QStringLiteral("/paint"), NetworkRequestType::Post,
+                         true, failed);
+    if (!built)
+    {
+        return;
+    }
+    QJsonArray list;
+    for (const auto &color : colors)
+    {
+        list.append(color);
+    }
+    send(
+        std::move(*built).json(QJsonObject{{"colors", list}, {"angle", angle}}),
+        caller,
+        [done](const QJsonObject &) {
+            done();
+        },
+        failed);
+}
+
+void removePaint(QObject *caller, std::function<void()> done, Failed failed)
+{
+    auto built = request(QStringLiteral("/paint"), NetworkRequestType::Delete,
+                         true, failed);
+    if (!built)
+    {
+        return;
+    }
+    send(
+        std::move(*built), caller,
+        [done](const QJsonObject &) {
             done();
         },
         failed);

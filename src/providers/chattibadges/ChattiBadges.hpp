@@ -9,6 +9,7 @@
 #include <pajlada/signals/signalholder.hpp>
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 
 #include <chrono>
 #include <functional>
@@ -95,6 +96,9 @@ struct Me {
     QString pending;
     bool isAdmin = false;
     bool supporter = false;
+    /// The name colour a supporter chose - empty for none
+    QStringList paintColors;
+    int paintAngle = 90;
 };
 
 /// Someone an admin made a supporter
@@ -146,6 +150,11 @@ void addSupporter(const QString &login, QObject *caller,
                   std::function<void()> done, Failed failed);
 void removeSupporter(const QString &userId, QObject *caller,
                      std::function<void()> done, Failed failed);
+
+/// A supporter's name colour: one colour, or two or three as a gradient
+void setPaint(const QStringList &colors, int angle, QObject *caller,
+              std::function<void()> done, Failed failed);
+void removePaint(QObject *caller, std::function<void()> done, Failed failed);
 
 /// How to become a supporter: the Ko-fi page - empty until there is one -
 /// and from how many euros on
