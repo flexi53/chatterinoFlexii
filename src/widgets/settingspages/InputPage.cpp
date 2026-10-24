@@ -78,6 +78,10 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
         {
             return &s.showBadgeButton;
         }
+        if (key == inputbuttons::SUB_BADGE)
+        {
+            return &s.showSubBadgeButton;
+        }
         if (key == inputbuttons::CLIP)
         {
             return &s.showClipButton;
@@ -142,6 +146,13 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
                    "wie auf twitch.tv ein anderes wählen. Braucht den "
                    "Browser-Login unter Einstellungen → HallOfBadges.";
         }
+        if (key == inputbuttons::SUB_BADGE)
+        {
+            return "Zeigt dein Sub-Badge im Kanal, wie es im Chat neben "
+                   "deinem Namen steht, mit den Monaten im Hinweis. Steht "
+                   "nur da, solange du dort Sub bist; ein Klick öffnet die "
+                   "Sub-Seite.";
+        }
         if (key == inputbuttons::CLIP)
         {
             return "Schneidet die letzte halbe Minute des Streams mit - "
@@ -165,7 +176,7 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
     auto *list = new QListWidget;
     list->setSelectionMode(QAbstractItemView::SingleSelection);
     // Room for all of them, so nothing has to be scrolled to
-    list->setFixedHeight(list->fontMetrics().lineSpacing() * 11 + 16);
+    list->setFixedHeight(list->fontMetrics().lineSpacing() * 12 + 16);
 
     auto *up = new QPushButton("Hoch");
     auto *down = new QPushButton("Runter");
@@ -343,6 +354,8 @@ void InputPage::initLayout(GeneralPageView &layout)
                 s.showTwitchActionsButton.getDefaultValue());
             s.showBadgeButton.setValue(s.showBadgeButton.getDefaultValue());
             s.showGifButton.setValue(s.showGifButton.getDefaultValue());
+            s.showSubBadgeButton.setValue(
+                s.showSubBadgeButton.getDefaultValue());
             s.showClipButton.setValue(s.showClipButton.getDefaultValue());
             s.showFollowBrowserButton.setValue(
                 s.showFollowBrowserButton.getDefaultValue());

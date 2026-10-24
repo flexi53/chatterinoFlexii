@@ -29,6 +29,7 @@
 #include "widgets/buttons/AutoMessageButton.hpp"
 #include "widgets/buttons/TwitchActionsButton.hpp"
 #include "widgets/buttons/BadgeButton.hpp"
+#include "widgets/buttons/SubBadgeButton.hpp"
 #include "widgets/buttons/ClearChatButton.hpp"
 #include "widgets/buttons/FocusButton.hpp"
 #include "widgets/buttons/FollowBrowserButton.hpp"
@@ -255,6 +256,7 @@ void SplitInput::initLayout()
                           &getSettings()->showTwitchActionsButton,
                           &getSettings()->showBadgeButton,
                           &getSettings()->showGifButton,
+                          &getSettings()->showSubBadgeButton,
                           &getSettings()->showClipButton,
                           &getSettings()->showFollowBrowserButton})
     {
@@ -312,6 +314,13 @@ void SplitInput::initLayout()
         // Which badge you wear here, as on twitch.tv
         this->ui_.badgeButton = new BadgeButton;
         this->ui_.badgeButton->hide();
+
+        // The sub badge worn here - only while subscribed
+        this->ui_.subBadgeButton = new SubBadgeButton;
+        this->ui_.subBadgeButton->hide();
+        this->ui_.subBadgeButton->onBadgeChanged = [this] {
+            this->updateInputButtons();
+        };
 
         // Twitch's GIF picker
         this->ui_.gifButton = new SvgButton(
@@ -562,6 +571,8 @@ void SplitInput::updateEmoteButton()
     this->ui_.twitchActionsButton->setBaseSize(QSize(width, height));
     this->ui_.badgeButton->setFixedHeight(height);
     this->ui_.badgeButton->setFixedWidth(width);
+    this->ui_.subBadgeButton->setFixedHeight(height);
+    this->ui_.subBadgeButton->setFixedWidth(width);
     this->ui_.clipButton->setFixedHeight(height);
     this->ui_.clipButton->setFixedWidth(width);
     this->ui_.gifButton->setFixedHeight(height);
@@ -639,6 +650,10 @@ void SplitInput::arrangeButtons()
         {
             button = this->ui_.badgeButton;
         }
+        else if (key == inputbuttons::SUB_BADGE)
+        {
+            button = this->ui_.subBadgeButton;
+        }
         else if (key == inputbuttons::CLIP)
         {
             button = this->ui_.clipButton;
@@ -713,6 +728,10 @@ void SplitInput::updateModAssistButton()
         canWrite ? this->split_->getChannel() : nullptr);
     this->ui_.badgeButton->setVisible(canWrite &&
                                       getSettings()->showBadgeButton);
+    this->ui_.subBadgeButton->setChannel(this->split_->getChannel());
+    this->ui_.subBadgeButton->setVisible(
+        twitch != nullptr && this->ui_.subBadgeButton->hasBadge() &&
+        getSettings()->showSubBadgeButton);
 
     // Clips are Twitch's, so the button only stands in a Twitch channel
     this->ui_.clipButton->setVisible(twitch != nullptr &&

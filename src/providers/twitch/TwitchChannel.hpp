@@ -508,6 +508,14 @@ public:
         bool blockedTerm = false;
         QDateTime heldAt;
     };
+    /// ChattiFlexii: the sub badge the chat account wears here, as Twitch
+    /// says on joining and with each message sent - its version (empty when
+    /// not subscribed) and the months it stands for
+    void setOwnSub(const QString &version, int months);
+    const QString &ownSubVersion() const;
+    int ownSubMonths() const;
+    pajlada::Signals::NoArgSignal ownSubChanged;
+
     /// What is still waiting, oldest first
     const std::vector<HeldMessage> &heldMessages() const;
     void addHeldMessage(HeldMessage message);
@@ -721,6 +729,8 @@ private:
     std::optional<PubSubHypeTrain> hypeTrain_;
     std::optional<PubSubRaid> raid_;
     std::vector<HeldMessage> heldMessages_;
+    QString ownSubVersion_;
+    int ownSubMonths_ = 0;
     /// Incremented before each getPinnedChatMessage request so that stale
     /// responses from earlier requests are discarded.
     uint64_t pinnedMessageRequestId_ = 0;

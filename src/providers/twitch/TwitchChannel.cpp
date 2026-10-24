@@ -2864,6 +2864,27 @@ const PubSubRaid *TwitchChannel::currentRaid() const
     return this->raid_ ? &*this->raid_ : nullptr;
 }
 
+void TwitchChannel::setOwnSub(const QString &version, int months)
+{
+    if (version == this->ownSubVersion_ && months == this->ownSubMonths_)
+    {
+        return;
+    }
+    this->ownSubVersion_ = version;
+    this->ownSubMonths_ = months;
+    this->ownSubChanged.invoke();
+}
+
+const QString &TwitchChannel::ownSubVersion() const
+{
+    return this->ownSubVersion_;
+}
+
+int TwitchChannel::ownSubMonths() const
+{
+    return this->ownSubMonths_;
+}
+
 const std::vector<TwitchChannel::HeldMessage> &TwitchChannel::heldMessages()
     const
 {

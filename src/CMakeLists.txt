@@ -835,6 +835,8 @@ set(SOURCE_FILES
         widgets/buttons/TwitchActionsButton.hpp
         widgets/buttons/BadgeButton.cpp
         widgets/buttons/BadgeButton.hpp
+        widgets/buttons/SubBadgeButton.cpp
+        widgets/buttons/SubBadgeButton.hpp
         widgets/buttons/Button.cpp
         widgets/buttons/Button.hpp
         widgets/buttons/ClearChatButton.cpp

@@ -20,6 +20,7 @@ inline const QString CLEAR = QStringLiteral("clear");
 inline const QString FOCUS = QStringLiteral("focus");
 inline const QString FOLLOW = QStringLiteral("follow");
 inline const QString BADGE = QStringLiteral("badge");
+inline const QString SUB_BADGE = QStringLiteral("subBadge");
 inline const QString CLIP = QStringLiteral("clip");
 inline const QString GIF = QStringLiteral("gif");
 inline const QString EMOTE = QStringLiteral("emote");

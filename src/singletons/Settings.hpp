@@ -1345,6 +1345,8 @@ public:
     BoolSetting showBadgeButton = {"/ui/buttons/badge", false};
     /// Twitch's GIF picker - for everyone, so there from the start
     BoolSetting showGifButton = {"/ui/buttons/gif", true};
+    /// The sub badge worn in the channel - only there while subscribed
+    BoolSetting showSubBadgeButton = {"/ui/buttons/subBadge", true};
     /// Aussehen -> Tabs: the tab follows the channel watched in the browser,
     /// as the Chatterino browser extension says which one that is
     BoolSetting tabFollowsBrowser = {"/ui/tabs/followBrowser", false};

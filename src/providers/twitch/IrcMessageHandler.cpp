@@ -478,6 +478,11 @@ void IrcMessageHandler::parsePrivMessageInto(
                             parsedBadges.contains("lead_moderator"));
             channel->setVIP(parsedBadges.contains("vip"));
             channel->setStaff(parsedBadges.contains("staff"));
+            channel->setOwnSub(
+                parsedBadges.value("subscriber"),
+                parseBadges(message->tag("badge-info").toString())
+                    .value("subscriber")
+                    .toInt());
         }
 
         if (!channel->isLoadingRecentMessages())
@@ -729,6 +734,12 @@ void IrcMessageHandler::handleUserStateMessage(Communi::IrcMessage *message)
             auto parsedBadges = parseBadges(badgesTag.toString());
             tc->setVIP(parsedBadges.contains("vip"));
             tc->setStaff(parsedBadges.contains("staff"));
+            // ChattiFlexii: the sub badge worn here, for the input bar
+            tc->setOwnSub(
+                parsedBadges.value("subscriber"),
+                parseBadges(message->tag("badge-info").toString())
+                    .value("subscriber")
+                    .toInt());
 
             hasModBadge = parsedBadges.contains("moderator") ||
                           parsedBadges.contains("lead_moderator");
