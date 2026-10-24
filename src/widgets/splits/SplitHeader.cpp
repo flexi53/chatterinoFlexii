@@ -354,6 +354,8 @@ SplitHeader::SplitHeader(Split *split)
         this->managedConnections_, false);
     getSettings()->splitHeaderHidden.connect(
         [this] {
+            // What is switched off takes no place - what stays keeps its own
+            this->arrangeParts();
             this->updateChannelText();
             this->updateRoomModes();
             this->updateIcons();
@@ -691,6 +693,19 @@ void SplitHeader::initializeLayout()
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     this->setLayout(layout);
+    // ChattiFlexii: a button not needed right now keeps its place, so the
+    // buttons stand in the same spot in every split - only the plus at the
+    // very end, there on the last split alone, comes and goes
+    for (auto *button : std::initializer_list<QWidget *>{
+             this->pinButton_, this->voteButton_, this->hypeButton_,
+             this->moderationButton_, this->chattersButton_,
+             this->modToolsButton_, this->trackerButton_, this->clearButton_})
+    {
+        auto policy = button->sizePolicy();
+        policy.setRetainSizeWhenHidden(true);
+        button->setSizePolicy(policy);
+    }
+
     this->arrangeParts();
 
     // ChattiFlexii: the curve takes part of what the title leaves free
@@ -1930,6 +1945,19 @@ void SplitHeader::arrangeParts()
 
     for (const auto part : headerparts::order())
     {
+        // ChattiFlexii: a button switched off under Titelleiste takes no
+        // place. Every other one keeps its place even while it is not
+        // needed - no pin, no poll, not a mod here - so each button stands
+        // in the same spot in every split instead of moving up.
+        if (headerparts::isButton(part) && !headerparts::isShown(part))
+        {
+            if (auto *widget = this->buttonFor(part))
+            {
+                widget->hide();
+            }
+            continue;
+        }
+
         if (grid && headerparts::isButton(part))
         {
             // The block of buttons stands where the first of them does; what
