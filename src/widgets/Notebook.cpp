@@ -19,7 +19,6 @@
 #include "util/SettingsSnapshots.hpp"
 #include "util/UiStyle.hpp"
 #include "widgets/buttons/DrawnButton.hpp"
-#include "widgets/buttons/InitUpdateButton.hpp"
 #include "widgets/buttons/PixmapButton.hpp"
 #include "widgets/buttons/SvgButton.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
@@ -2685,15 +2684,8 @@ void SplitNotebook::addCustomButtons()
             this->mapToGlobal(userBtn->rect().bottomRight()));
     });
 
-    // updates
-    auto *updateBtn = this->addCustomButton<PixmapButton>();
-
-    initUpdateButton(
-        *updateBtn,
-        [this] {
-            this->performLayout(false);
-        },
-        this->signalHolder_);
+    // ChattiFlexii: no update button here - it asked chatterino7's servers.
+    // ChattiFlexii looks for its own updates, see util/UpdateCheck.
 
     // streamer mode
     this->streamerModeIcon_ = this->addCustomButton<PixmapButton>();

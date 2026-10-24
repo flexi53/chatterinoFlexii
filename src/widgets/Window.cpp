@@ -24,7 +24,6 @@
 #include "singletons/WindowManager.hpp"
 #include "util/RapidJsonSerializeQSize.hpp"
 #include "widgets/AccountSwitchPopup.hpp"
-#include "widgets/buttons/InitUpdateButton.hpp"
 #include "widgets/buttons/LabelButton.hpp"
 #include "widgets/buttons/PixmapButton.hpp"
 #include "widgets/buttons/TitlebarButton.hpp"
@@ -579,10 +578,8 @@ void Window::addCustomTitlebarButtons()
         },
         TitleBarButtonStyle::Settings);
 
-    // updates
-    auto *update = this->addTitleBarButton<PixmapButton>([] {});
-
-    initUpdateButton(*update, [] {}, this->signalHolder_);
+    // ChattiFlexii: no update button here - it asked chatterino7's servers.
+    // ChattiFlexii looks for its own updates, see util/UpdateCheck.
 
     // account
     this->userLabel_ = this->addTitleBarLabel([this] {

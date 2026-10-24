@@ -284,7 +284,9 @@ void runGui(QApplication &a, const Paths &paths, Settings &settings,
     });
 
     chatterino::NetworkManager::init();
-    updates.checkForUpdates();
+    // ChattiFlexii: chatterino7's update check is not ours - ChattiFlexii
+    // looks for its own releases, see util/UpdateCheck
+    std::ignore = updates;
 
     QObject::connect(qApp, &QApplication::aboutToQuit, [] {
         auto *app = dynamic_cast<Application *>(tryGetApp());
