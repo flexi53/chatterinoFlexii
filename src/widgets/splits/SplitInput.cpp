@@ -56,7 +56,6 @@
 #include "widgets/splits/SplitContainer.hpp"
 
 #include <QCompleter>
-#include <QGraphicsOpacityEffect>
 #include <QKeyEvent>
 #include <QPainter>
 #include <QPointer>
@@ -436,6 +435,10 @@ void SplitInput::initLayout()
     QObject::connect(this->ui_.gifButton, &Button::leftClicked, [this] {
         this->openGifs();
     });
+    // The GIF button hangs on the Twitch app login
+    this->managedConnections_.managedConnect(modgql::loginChanged(), [this] {
+        this->updateInputButtons();
+    });
     // /gif, typed here - every split hears it, the one typed in answers
     this->managedConnections_.managedConnect(
         GifPopup::requested(), [this](const QString &login) {
@@ -769,13 +772,18 @@ void SplitInput::updateModAssistButton()
         twitch != nullptr && this->ui_.watchStreakButton->hasStreak() &&
         getSettings()->showWatchStreakButton);
 
-    // Clips are Twitch's, so the button only stands in a Twitch channel
-    this->ui_.clipButton->setVisible(twitch != nullptr &&
-                                     getSettings()->showClipButton);
+    // Clips are Twitch's, so the button only stands in a Twitch channel -
+    // and only where you may clip
     this->checkClipAccess();
+    this->ui_.clipButton->setVisible(twitch != nullptr &&
+                                     getSettings()->showClipButton &&
+                                     this->clipAllowed_);
     // GIFs too, and only where one can write
+    // ... and only where you may send them
+    this->checkGifAccess();
     this->ui_.gifButton->setVisible(twitch != nullptr && canWrite &&
-                                    getSettings()->showGifButton);
+                                    getSettings()->showGifButton &&
+                                    this->gifAllowed_);
 }
 
 void SplitInput::checkClipAccess()
@@ -792,7 +800,9 @@ void SplitInput::checkClipAccess()
         return;
     }
     this->clipCheckedFor_ = login;
-    this->showClipAccess(true, {});
+    // Until Twitch has said, as before: there
+    this->clipBlockedWhy_.clear();
+    this->clipAllowed_ = true;
 
     // Whether you are a mod or a sub there is known a moment after joining
     this->clipConnections_.clear();
@@ -803,7 +813,7 @@ void SplitInput::checkClipAccess()
                 if (this->clipCheckedFor_ == login)
                 {
                     this->clipCheckedFor_.clear();
-                    this->checkClipAccess();
+                    this->updateInputButtons();
                 }
             },
             Qt::QueuedConnection);
@@ -916,26 +926,73 @@ void SplitInput::checkClipAccess()
 
 void SplitInput::showClipAccess(bool allowed, const QString &why)
 {
+    // ChattiFlexii: where you may not clip the button goes, as the other
+    // buttons that hang on a condition do
     this->clipBlockedWhy_ = allowed ? QString() : why;
-    auto *effect = qobject_cast<QGraphicsOpacityEffect *>(
-        this->ui_.clipButton->graphicsEffect());
-    if (allowed)
+    if (this->clipAllowed_ != allowed)
     {
-        if (effect != nullptr)
-        {
-            this->ui_.clipButton->setGraphicsEffect(nullptr);
-        }
-        this->ui_.clipButton->setToolTip(
-            "Clip erstellen - geht nur, solange der Kanal live ist");
+        this->clipAllowed_ = allowed;
+        this->updateInputButtons();
+    }
+}
+
+void SplitInput::checkGifAccess()
+{
+    auto channel = this->split_->getChannel();
+    auto *twitch = dynamic_cast<TwitchChannel *>(channel.get());
+    const auto login = twitch != nullptr ? twitch->getName().toLower()
+                                         : QString();
+    // What it depends on: the channel, the login, the sub - asked anew when
+    // one of them changed
+    const auto key = login + u'/' +
+                     (twitch != nullptr ? twitch->roomId() : QString()) + u'/' +
+                     (twitch != nullptr ? twitch->ownSubVersion() : QString()) +
+                     u'/' +
+                     (modgql::currentLogin() ? QStringLiteral("in")
+                                             : QStringLiteral("out"));
+    if (key == this->gifCheckedFor_)
+    {
         return;
     }
-    if (effect == nullptr)
+    this->gifCheckedFor_ = key;
+
+    const auto show = [this](bool allowed) {
+        if (this->gifAllowed_ != allowed)
+        {
+            this->gifAllowed_ = allowed;
+            this->updateInputButtons();
+        }
+    };
+    // GIFs are for Tier 2 and 3 subs, sent through the Twitch app login
+    const auto version = twitch != nullptr ? twitch->ownSubVersion().toInt() : 0;
+    const bool tier = twitch != nullptr &&
+                      (twitch->isBroadcaster() || version >= 2000);
+    if (!tier || !modgql::currentLogin() || twitch->roomId().isEmpty())
     {
-        effect = new QGraphicsOpacityEffect(this->ui_.clipButton);
-        effect->setOpacity(0.3);
-        this->ui_.clipButton->setGraphicsEffect(effect);
+        show(false);
+        return;
     }
-    this->ui_.clipButton->setToolTip(why);
+    // ... and only where the channel takes them
+    QPointer<SplitInput> self(this);
+    modgql::gifPicker(
+        twitch->roomId(),
+        [self, key](const modgql::GifPicker &) {
+            if (self && self->gifCheckedFor_ == key)
+            {
+                if (!self->gifAllowed_)
+                {
+                    self->gifAllowed_ = true;
+                    self->updateInputButtons();
+                }
+            }
+        },
+        [self, key](const QString &) {
+            if (self && self->gifCheckedFor_ == key && self->gifAllowed_)
+            {
+                self->gifAllowed_ = false;
+                self->updateInputButtons();
+            }
+        });
 }
 
 void SplitInput::openTwitchActions()
