@@ -1829,4 +1829,150 @@ void watchStreak(const QString &channelLogin,
         .execute();
 }
 
+void adSchedule(const QString &channelLogin,
+                std::function<void(AdSchedule)> onDone, Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    static const auto *query = R"(
+        query ChattiAdSchedule($login: String!) {
+            user(login: $login) {
+                adProperties {
+                    density {
+                        isAdScheduleEnabled
+                        interval { desiredSeconds minSeconds maxSeconds }
+                        duration { desiredSeconds minSeconds maxSeconds }
+                        snooze { currentAmount maxAmount refreshAt durationSeconds }
+                        adSchedule { durationSeconds runAtTime }
+                    }
+                }
+            }
+        }
+    )";
+    gqlRequest({{"query", query},
+                {"variables", QJsonObject{{"login", channelLogin}}}},
+               true)
+        .onSuccess([onDone, onError](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onError(explain(error));
+                return;
+            }
+            const auto density = answer.value("data")
+                                     .toObject()
+                                     .value("user")
+                                     .toObject()
+                                     .value("adProperties")
+                                     .toObject()
+                                     .value("density")
+                                     .toObject();
+            if (density.isEmpty())
+            {
+                onError("Twitch zeigt den Werbeplan nur dem Streamer und "
+                        "Editoren.");
+                return;
+            }
+            const auto config = [&density](const char *key) {
+                return density.value(key).toObject();
+            };
+            AdSchedule plan{
+                .enabled = density.value("isAdScheduleEnabled").toBool(),
+                .durationSeconds = config("duration").value("desiredSeconds").toInt(),
+                .durationMin = config("duration").value("minSeconds").toInt(),
+                .durationMax = config("duration").value("maxSeconds").toInt(),
+                .intervalSeconds = config("interval").value("desiredSeconds").toInt(),
+                .intervalMin = config("interval").value("minSeconds").toInt(),
+                .intervalMax = config("interval").value("maxSeconds").toInt(),
+                .snoozesLeft = config("snooze").value("currentAmount").toInt(),
+                .snoozesMax = config("snooze").value("maxAmount").toInt(),
+                .snoozeSeconds = config("snooze").value("durationSeconds").toInt(),
+                .snoozeRefill = QDateTime::fromString(
+                    config("snooze").value("refreshAt").toString(), Qt::ISODate),
+            };
+            for (const auto &value : density.value("adSchedule").toArray())
+            {
+                const auto slot = value.toObject();
+                const auto when = QDateTime::fromString(
+                    slot.value("runAtTime").toString(), Qt::ISODate);
+                if (when.isValid() &&
+                    when > QDateTime::currentDateTimeUtc() &&
+                    (!plan.nextAd.isValid() || when < plan.nextAd))
+                {
+                    plan.nextAd = when;
+                    plan.nextAdSeconds = slot.value("durationSeconds").toInt();
+                }
+            }
+            onDone(plan);
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+void setAdSchedule(const QString &channelId, bool enabled,
+                   int durationSeconds, int intervalSeconds, Done onDone,
+                   Failed onError)
+{
+    static const auto *mutation = R"(
+        mutation ChattiSetChannelAdSchedule($input: SetChannelAdScheduleInput!) {
+            setChannelAdSchedule(input: $input) { targetChannelID }
+        }
+    )";
+    const QJsonObject input{
+        {"targetChannelID", channelId},
+        {"isAdScheduleEnabled", enabled},
+        {"scheduledAdDurationPreferenceSeconds", durationSeconds},
+        {"scheduledAdIntervalPreferenceSeconds", intervalSeconds},
+    };
+    mutate({{"query", mutation}, {"variables", QJsonObject{{"input", input}}}},
+           "setChannelAdSchedule", true, std::move(onDone), std::move(onError));
+}
+
+void snoozeAd(const QString &channelId, Done onDone, Failed onError)
+{
+    static const auto *mutation = R"(
+        mutation ChattiSnoozeAd($input: SnoozeAdInput!) {
+            snoozeAd(input: $input) { status }
+        }
+    )";
+    // SUCCESS or ERROR, as a plain word - ERROR is turned into a message
+    gqlRequest({{"query", mutation},
+                {"variables",
+                 QJsonObject{{"input",
+                              QJsonObject{{"targetChannelID", channelId}}}}}},
+               true)
+        .onSuccess([onDone, onError](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onError(explain(error));
+                return;
+            }
+            const auto status = answer.value("data")
+                                    .toObject()
+                                    .value("snoozeAd")
+                                    .toObject()
+                                    .value("status")
+                                    .toString();
+            if (status != "SUCCESS")
+            {
+                onError("Twitch hat die Werbung nicht verschoben - keine "
+                        "Snoozes mehr übrig?");
+                return;
+            }
+            onDone();
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
 }  // namespace chatterino::modgql

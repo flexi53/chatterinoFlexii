@@ -4,12 +4,15 @@
 
 #pragma once
 
+#include "providers/twitch/api/ModGql.hpp"
 #include "providers/twitch/api/ModHelix.hpp"
 #include "widgets/dialogs/ModToolWindow.hpp"
 
 #include <vector>
 
+class QCheckBox;
 class QLabel;
+class QSpinBox;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
@@ -35,6 +38,11 @@ private:
     /// Who may change things here, said on the window
     void showRole();
     void showHistory();
+    void loadAdPlan();
+    void saveAdPlan();
+    /// How many minutes of ads an hour the plan comes to, and the
+    /// countdown to the next break
+    void showAdPlan();
 
     QString channelId_;
     bool broadcaster_;
@@ -54,6 +62,17 @@ private:
     QPushButton *save_{};
     std::vector<QPushButton *> adButtons_;
     QTimer *searchDelay_{};
+
+    QCheckBox *planOn_{};
+    QSpinBox *planLength_{};
+    QSpinBox *planEvery_{};
+    QLabel *planPerHour_{};
+    QPushButton *planSave_{};
+    QLabel *nextAd_{};
+    QPushButton *snooze_{};
+    QTimer *tick_{};
+    modgql::AdSchedule plan_;
+    bool planLoaded_ = false;
 };
 
 }  // namespace chatterino

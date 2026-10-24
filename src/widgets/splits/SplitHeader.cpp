@@ -2316,15 +2316,20 @@ void SplitHeader::mouseDoubleClickEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton)
     {
-        // ChattiFlexii: on a Twitch channel the title and category - the
-        // channel itself is changed from the menu
+        // ChattiFlexii: where you moderate, the title and category - the
+        // channel itself is changed from the menu. Elsewhere a double click
+        // does nothing.
         auto channel = this->split_->getChannel();
-        if (dynamic_cast<TwitchChannel *>(channel.get()) != nullptr)
+        auto *twitch = dynamic_cast<TwitchChannel *>(channel.get());
+        if (twitch != nullptr)
         {
-            getApp()->getCommands()->execCommand(QStringLiteral("/streaminfo"), channel,
-                                                 false);
+            if (twitch->hasModRights())
+            {
+                getApp()->getCommands()->execCommand(
+                    QStringLiteral("/streaminfo"), channel, false);
+            }
         }
-        else
+        else if (channel->isEmpty())
         {
             this->split_->changeChannel();
         }

@@ -247,6 +247,35 @@ struct WatchStreak {
 void watchStreak(const QString &channelLogin,
                  std::function<void(WatchStreak)> onDone, Failed onError);
 
+/// A channel's ad plan, as the Ads Manager on the dashboard shows it
+struct AdSchedule {
+    bool enabled = false;
+    /// How long a break is, and how far apart they are - with what Twitch
+    /// allows for this channel
+    int durationSeconds = 0;
+    int durationMin = 0;
+    int durationMax = 0;
+    int intervalSeconds = 0;
+    int intervalMin = 0;
+    int intervalMax = 0;
+    /// Snoozes left, how many there can be, and when the next one comes
+    int snoozesLeft = 0;
+    int snoozesMax = 0;
+    int snoozeSeconds = 0;
+    QDateTime snoozeRefill;
+    /// When the next break runs, and how long - invalid when none is due
+    QDateTime nextAd;
+    int nextAdSeconds = 0;
+};
+void adSchedule(const QString &channelLogin,
+                std::function<void(AdSchedule)> onDone, Failed onError);
+/// Sets the plan: on or off, the length of a break and the time between
+void setAdSchedule(const QString &channelId, bool enabled,
+                   int durationSeconds, int intervalSeconds, Done onDone,
+                   Failed onError);
+/// Pushes the next break back, using one snooze
+void snoozeAd(const QString &channelId, Done onDone, Failed onError);
+
 void deleteModComment(const QString &channelId, const QString &commentId,
                       Done onDone, Failed onError);
 void addModComment(const QString &channelId, const QString &targetId,
