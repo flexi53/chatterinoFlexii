@@ -110,6 +110,14 @@ const std::vector<Info> &all()
             .canHide = true,
         },
         {
+            .part = Part::ModTools,
+            .id = "modTools",
+            .name = "Mod-Werkzeuge",
+            .about = "Ein Menü mit Entbannungsanträgen, Mod-Log und Titel, "
+                     "Kategorie und Werbung - nur wo du Mod bist.",
+            .canHide = true,
+        },
+        {
             .part = Part::Tracker,
             .id = "tracker",
             .name = "TwitchTracker",
@@ -644,6 +652,7 @@ bool isButton(Part part)
         case Part::Hype:
         case Part::Moderation:
         case Part::Chatters:
+        case Part::ModTools:
         case Part::Tracker:
         case Part::Clear:
         case Part::Menu:

@@ -546,6 +546,8 @@ set(SOURCE_FILES
         providers/twitch/PubSubManager.cpp
         providers/twitch/PubSubManager.hpp
         providers/twitch/PubSubMessages.hpp
+        providers/twitch/TitleHistory.cpp
+        providers/twitch/TitleHistory.hpp
         providers/twitch/TwitchAccount.cpp
         providers/twitch/TwitchAccount.hpp
         providers/twitch/TwitchAccountManager.cpp

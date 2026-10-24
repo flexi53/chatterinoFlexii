@@ -1354,6 +1354,9 @@ public:
     /// value and the stream it went up in - so a stream that counted is
     /// known as such after a restart too
     QStringSetting watchStreakSeen = {"/twitchExtras/watchStreakSeen", ""};
+    /// The titles each channel streamed under, with their category, as
+    /// JSON - see titlehistory
+    QStringSetting titleHistory = {"/twitchExtras/titleHistory", ""};
     /// Aussehen -> Tabs: the tab follows the channel watched in the browser,
     /// as the Chatterino browser extension says which one that is
     BoolSetting tabFollowsBrowser = {"/ui/tabs/followBrowser", false};

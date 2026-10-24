@@ -36,6 +36,7 @@
 #include "providers/seventv/SeventvEventAPI.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/BotBadge.hpp"
+#include "providers/twitch/TitleHistory.hpp"
 #include "providers/twitch/ChannelPointReward.hpp"
 #include "providers/twitch/eventsub/Controller.hpp"
 #include "providers/twitch/IrcMessageHandler.hpp"
@@ -622,6 +623,9 @@ void TwitchChannel::updateStreamStatus(
             status->gameId = stream.gameId;
             status->game = stream.gameName;
             status->title = stream.title;
+            // ChattiFlexii: kept, so the stream window can offer it again
+            titlehistory::note(this->getName(), stream.title, stream.gameName,
+                               stream.gameId);
             QDateTime since =
                 QDateTime::fromString(stream.startedAt, Qt::ISODate);
             auto diff = since.secsTo(QDateTime::currentDateTime());
@@ -717,6 +721,8 @@ void TwitchChannel::updateStreamTitle(const QString &title)
             return;
         }
         status->title = title;
+        titlehistory::note(this->getName(), title, status->game,
+                           status->gameId);
     }
     this->streamStatusChanged.invoke();
 }

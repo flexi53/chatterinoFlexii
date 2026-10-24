@@ -150,6 +150,8 @@ private:
     SvgButton *moderationButton_{};
     SvgButton *chattersButton_{};
     SvgButton *trackerButton_{};
+    /// ChattiFlexii: unban requests, mod log, title and category - a menu
+    SvgButton *modToolsButton_{};
     /// ChattiFlexii: the bin of the input bar, here where the split is only
     /// to read and has no input bar - see Split::setDisplayOnly
     ClearChatButton *clearButton_{};

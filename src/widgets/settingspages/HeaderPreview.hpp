@@ -140,6 +140,7 @@ private:
     SvgButton *moderation_{};
     SvgButton *chatters_{};
     SvgButton *tracker_{};
+    SvgButton *modTools_{};
     ClearChatButton *clear_{};
     DrawnButton *menu_{};
     DrawnButton *add_{};

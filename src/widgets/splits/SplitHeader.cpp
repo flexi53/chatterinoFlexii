@@ -458,6 +458,14 @@ void SplitHeader::initializeLayout()
         },
         this, {5, 5});
     this->trackerButton_->setToolTip("Kanal auf TwitchTracker öffnen");
+    this->modToolsButton_ = new SvgButton(
+        {
+            .dark = ":/buttons/modTools-darkMode.svg",
+            .light = ":/buttons/modTools-lightMode.svg",
+        },
+        this, {4, 4});
+    this->modToolsButton_->setToolTip(
+        "Mod-Werkzeuge: Entbannungsanträge, Mod-Log, Titel und Kategorie");
     this->clearButton_ = new ClearChatButton(this);
     this->clearButton_->hide();
     this->pinButton_ = new SvgButton(
@@ -634,6 +642,26 @@ void SplitHeader::initializeLayout()
                      [this]() {
                          this->split_->openChatterList();
                      });
+    // ChattiFlexii: the moderator windows, in a menu of their own
+    QObject::connect(
+        this->modToolsButton_, &Button::leftClicked, this, [this]() {
+            QMenu menu(this);
+            for (const auto &[text, command] :
+                 {std::pair{"Entbannungsanträge …", "/unbanrequests"},
+                  std::pair{"Mod-Log …", "/modlogs"},
+                  std::pair{"Titel, Kategorie und Werbung …",
+                            "/streaminfo"}})
+            {
+                menu.addAction(QString::fromUtf8(text),
+                               [this, command = QString::fromUtf8(command)] {
+                                   getApp()->getCommands()->execCommand(
+                                       command, this->split_->getChannel(),
+                                       false);
+                               });
+            }
+            menu.exec(this->modToolsButton_->mapToGlobal(
+                QPoint(0, this->modToolsButton_->height())));
+        });
 
     QObject::connect(this->pinButton_, &Button::leftClicked, this, [this]() {
         this->split_->togglePinnedBanner();
@@ -1040,12 +1068,17 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                 h->getDisplaySequence(HotkeyCategory::Split, "openViewerList"),
                 this->split_, &Split::openChatterList);
             // ChattiFlexii: the moderator windows, as /unbanrequests and
-            // /modlogs open them
+            // /modlogs open them - here only while their own button in the
+            // title bar is hidden
             for (const auto &[text, command] :
                  {std::pair{"Entbannungsanträge …", "/unbanrequests"},
                   std::pair{"Mod-Log …", "/modlogs"},
                   std::pair{"Titel, Kategorie und Werbung …", "/streaminfo"}})
             {
+                if (headerparts::isShown(headerparts::Part::ModTools))
+                {
+                    break;
+                }
                 moreMenu->addAction(
                     QString::fromUtf8(text), this->split_,
                     [this, command = QString::fromUtf8(command)] {
@@ -1412,6 +1445,7 @@ void SplitHeader::applyPartWidths(int button, int addButton, float scale)
     this->moderationButton_->setFixedWidth(width(Part::Moderation, button));
     this->chattersButton_->setFixedWidth(width(Part::Chatters, button));
     this->trackerButton_->setFixedWidth(width(Part::Tracker, button));
+    this->modToolsButton_->setFixedWidth(width(Part::ModTools, button));
     this->clearButton_->setFixedWidth(width(Part::Clear, button));
     this->pinButton_->setFixedWidth(width(Part::Pin, button));
     this->voteButton_->setFixedWidth(width(Part::Vote, button));
@@ -1943,6 +1977,9 @@ void SplitHeader::arrangeParts()
             case Part::Tracker:
                 layout->addWidget(this->trackerButton_);
                 break;
+            case Part::ModTools:
+                layout->addWidget(this->modToolsButton_);
+                break;
             case Part::Clear:
                 layout->addWidget(this->clearButton_);
                 break;
@@ -2007,6 +2044,8 @@ QWidget *SplitHeader::buttonFor(headerparts::Part part) const
             return this->chattersButton_;
         case Part::Tracker:
             return this->trackerButton_;
+        case Part::ModTools:
+            return this->modToolsButton_;
         case Part::Clear:
             return this->clearButton_;
         case Part::Menu:
@@ -2168,12 +2207,17 @@ void SplitHeader::updateIcons()
         this->trackerButton_->setVisible(
             dynamic_cast<TwitchChannel *>(channel.get()) != nullptr &&
             headerparts::isShown(headerparts::Part::Tracker));
+        this->modToolsButton_->setVisible(
+            channel->hasModRights() &&
+            dynamic_cast<TwitchChannel *>(channel.get()) != nullptr &&
+            headerparts::isShown(headerparts::Part::ModTools));
     }
     else
     {
         this->moderationButton_->hide();
         this->chattersButton_->hide();
         this->trackerButton_->hide();
+        this->modToolsButton_->hide();
     }
 
     // The bin stands here only where the input bar, its usual place, is gone
@@ -2272,7 +2316,18 @@ void SplitHeader::mouseDoubleClickEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton)
     {
-        this->split_->changeChannel();
+        // ChattiFlexii: on a Twitch channel the title and category - the
+        // channel itself is changed from the menu
+        auto channel = this->split_->getChannel();
+        if (dynamic_cast<TwitchChannel *>(channel.get()) != nullptr)
+        {
+            getApp()->getCommands()->execCommand(QStringLiteral("/streaminfo"), channel,
+                                                 false);
+        }
+        else
+        {
+            this->split_->changeChannel();
+        }
     }
     this->doubleClicked_ = true;
 }

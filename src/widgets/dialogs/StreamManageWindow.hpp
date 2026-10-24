@@ -34,6 +34,7 @@ private:
     void startAd(int seconds);
     /// Who may change things here, said on the window
     void showRole();
+    void showHistory();
 
     QString channelId_;
     bool broadcaster_;
@@ -47,6 +48,8 @@ private:
     QLabel *titleCount_{};
     QLineEdit *categorySearch_{};
     QListWidget *categories_{};
+    /// The titles used before, with their category, to take one again
+    QListWidget *history_{};
     QLabel *categoryChosen_{};
     QPushButton *save_{};
     std::vector<QPushButton *> adButtons_;

@@ -1756,7 +1756,7 @@ void watchStreak(const QString &channelLogin,
                 stream { id }
                 channel {
                     self {
-                        viewerMilestones { id value category }
+                        viewerMilestones { id value category state }
                         watchStreakMilestone { expiresAt }
                     }
                 }
@@ -1800,6 +1800,19 @@ void watchStreak(const QString &channelLogin,
                     continue;
                 }
                 streak.value = milestone.value("value").toVariant().toInt();
+                streak.state = milestone.value("state").toString();
+                // Lapsed, ended, reset - whatever word Twitch uses for a
+                // streak that no longer counts
+                const auto state = streak.state.toUpper();
+                for (const auto *gone : {"EXPIRE", "INACTIVE", "BROKEN",
+                                         "LOST", "END", "RESET", "NONE",
+                                         "LAPSE", "MISSED", "OVER"})
+                {
+                    if (state.contains(QLatin1String(gone)))
+                    {
+                        streak.active = false;
+                    }
+                }
                 break;
             }
             streak.shareUntil = QDateTime::fromString(

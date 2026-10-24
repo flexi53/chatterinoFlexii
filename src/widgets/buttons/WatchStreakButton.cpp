@@ -124,15 +124,18 @@ void WatchStreakButton::refresh()
         [self, login](const modgql::WatchStreak &streak) {
             if (self && self->login_ == login)
             {
-                self->show(streak.value, streak.liveStreamId,
-                           streak.shareUntil);
+                // A streak that lapsed keeps its number at Twitch - it is
+                // not shown, as Twitch does not show it either
+                self->show(streak.active ? streak.value : 0,
+                           streak.liveStreamId, streak.shareUntil,
+                           streak.state);
             }
         },
         [](const QString &) {});
 }
 
 void WatchStreakButton::show(int value, const QString &liveStreamId,
-                             const QDateTime &shareUntil)
+                             const QDateTime &shareUntil, const QString &state)
 {
     const bool had = this->value_ > 0;
 
@@ -146,6 +149,8 @@ void WatchStreakButton::show(int value, const QString &liveStreamId,
         mine["countedIn"] = liveStreamId;
     }
     mine["value"] = value;
+    // What Twitch called it, to see what its words mean
+    mine["state"] = state;
     all[this->login_] = mine;
     keepSeen(all);
 

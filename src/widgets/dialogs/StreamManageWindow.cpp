@@ -5,6 +5,7 @@
 #include "widgets/dialogs/StreamManageWindow.hpp"
 
 #include "providers/twitch/api/ModGql.hpp"
+#include "providers/twitch/TitleHistory.hpp"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -49,6 +50,16 @@ StreamManageWindow::StreamManageWindow(const QString &channelLogin,
     this->titleCount_->setWordWrap(false);
     titleRow->addWidget(this->titleCount_);
     box->addLayout(titleRow);
+
+    // ChattiFlexii: what the channel streamed under before - a click takes
+    // the title and its category again
+    auto *historyLabel = this->mutedLabel(QStringLiteral(
+        "Frühere Titel - ein Klick übernimmt Titel und Kategorie:"));
+    box->addWidget(historyLabel);
+    this->history_ = new QListWidget;
+    this->history_->setMaximumHeight(130);
+    this->history_->setWordWrap(true);
+    box->addWidget(this->history_);
 
     box->addWidget(new QLabel(QStringLiteral("<b>Kategorie</b>")));
     this->categoryChosen_ = this->mutedLabel();
@@ -114,8 +125,34 @@ StreamManageWindow::StreamManageWindow(const QString &channelLogin,
     QObject::connect(this->save_, &QPushButton::clicked, this, [this] {
         this->save();
     });
+    QObject::connect(this->history_, &QListWidget::itemClicked, this,
+                     [this](QListWidgetItem *item) {
+                         if (this->title_->isReadOnly())
+                         {
+                             return;
+                         }
+                         const auto row = this->history_->row(item);
+                         const auto list =
+                             titlehistory::entries(this->channelLogin_);
+                         if (row < 0 || row >= int(list.size()))
+                         {
+                             return;
+                         }
+                         const auto &entry = list[row];
+                         this->title_->setText(entry.title);
+                         if (!entry.gameId.isEmpty())
+                         {
+                             this->chosen_ = {entry.gameId, entry.game, {}};
+                             this->categoryChosen_->setText(
+                                 QStringLiteral("Neu: <b>%1</b>")
+                                     .arg(entry.game.toHtmlEscaped()));
+                         }
+                         this->say(QStringLiteral(
+                             "Übernommen - mit „Übernehmen“ speichern."));
+                     });
 
     this->showRole();
+    this->showHistory();
     this->load();
 
     // An editor is only known by asking Twitch
@@ -169,6 +206,29 @@ void StreamManageWindow::showRole()
     for (auto *button : this->adButtons_)
     {
         button->setEnabled(may);
+    }
+}
+
+void StreamManageWindow::showHistory()
+{
+    this->history_->clear();
+    const auto list = titlehistory::entries(this->channelLogin_);
+    for (const auto &entry : list)
+    {
+        this->history_->addItem(
+            QStringLiteral("%1  %2%3")
+                .arg(entry.seen.toLocalTime().toString(
+                         QStringLiteral("dd.MM.")),
+                     entry.title,
+                     entry.game.isEmpty()
+                         ? QString()
+                         : QStringLiteral("  ·  ") + entry.game));
+    }
+    if (list.empty())
+    {
+        this->history_->addItem(QStringLiteral(
+            "Noch keine - ChattiFlexii merkt sich ab jetzt jeden Titel, den "
+            "es sieht."));
     }
 }
 
@@ -255,7 +315,15 @@ void StreamManageWindow::save()
         }
         self->save_->setEnabled(true);
         self->say(QStringLiteral("Übernommen."));
+        titlehistory::note(self->channelLogin_, self->title_->text().trimmed(),
+                           self->chosen_.name, self->chosen_.id);
         self->load();
+        QTimer::singleShot(200, self, [self] {
+            if (self)
+            {
+                self->showHistory();
+            }
+        });
     };
     const auto failed = [self](const QString &error) {
         if (!self)

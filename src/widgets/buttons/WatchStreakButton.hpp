@@ -41,7 +41,7 @@ protected:
 private:
     void refresh();
     void show(int value, const QString &liveStreamId,
-              const QDateTime &shareUntil);
+              const QDateTime &shareUntil, const QString &state);
 
     QString login_;
     int value_ = 0;

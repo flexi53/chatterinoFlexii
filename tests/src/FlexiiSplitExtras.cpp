@@ -598,7 +598,7 @@ TEST(FlexiiHeaderParts, AnOrderIsKeptAsWritten)
     EXPECT_EQ(order.at(3), Part::Title);
     EXPECT_EQ(headerparts::writeOrder(order),
               "picture,cover,activity,title,mode,pin,vote,hype,"
-              "moderation,chatters,tracker,clear,menu,add");
+              "moderation,chatters,modTools,tracker,clear,menu,add");
 }
 
 TEST(FlexiiHeaderParts, WhatIsMissingGoesWhereItBelongs)
@@ -611,8 +611,8 @@ TEST(FlexiiHeaderParts, WhatIsMissingGoesWhereItBelongs)
     const std::vector<Part> expected{
         Part::Menu,     Part::Title,      Part::Activity, Part::Picture,
         Part::Cover,    Part::Mode,       Part::Pin,      Part::Vote,
-        Part::Hype,     Part::Moderation, Part::Chatters, Part::Tracker,
-        Part::Clear,    Part::Add,
+        Part::Hype,     Part::Moderation, Part::Chatters, Part::ModTools,
+        Part::Tracker,  Part::Clear,      Part::Add,
     };
     EXPECT_EQ(order, expected);
 }
@@ -1964,13 +1964,13 @@ TEST(FlexiiHeaderParts, TheTrackerButtonIsOneOfTheParts)
     EXPECT_EQ(info.id, "tracker");
     EXPECT_TRUE(info.canHide);
 
-    // It stands between the chatter list and the menu, and an order saved
+    // It stands between the mod tools and the menu, and an order saved
     // before it existed puts it back in that place
     const auto order = headerparts::parseOrder(
         "picture,cover,title,activity,mode,moderation,chatters,menu,add");
     const auto at = std::find(order.begin(), order.end(), Part::Tracker);
     ASSERT_NE(at, order.end());
-    EXPECT_EQ(*std::prev(at), Part::Chatters);
+    EXPECT_EQ(*std::prev(at), Part::ModTools);
     EXPECT_EQ(*std::next(at), Part::Clear);
 
     // and it can be switched off and on again like the others

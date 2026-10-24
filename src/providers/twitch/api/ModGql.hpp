@@ -234,6 +234,10 @@ void startAd(const QString &channelId, int seconds, Done onDone,
 struct WatchStreak {
     /// Streams in a row; 0 for none
     int value = 0;
+    /// What Twitch says of it - a streak that lapsed keeps its last number,
+    /// so this tells whether it still counts
+    QString state;
+    bool active = true;
     /// The stream on now, empty while offline
     QString liveStreamId;
     /// Until when a streak milestone just reached can be shared - set

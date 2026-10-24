@@ -31,6 +31,7 @@ enum class Part {
     Hype,
     Moderation,
     Chatters,
+    ModTools,
     Tracker,
     Clear,
     Menu,
