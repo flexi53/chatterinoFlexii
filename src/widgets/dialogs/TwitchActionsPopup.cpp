@@ -107,16 +107,15 @@ void drawCoin(QPainter &painter, const QRectF &box, const QColor &color)
 }
 
 /// One reward as Twitch shows it: a tile in the reward's own colour with
-/// its picture, its name and what it costs. Pale where it cannot be had
-/// now.
+/// its picture, its name and what it costs. Pale where the points do not
+/// reach; paused ones and those out of stock are not shown at all.
 class RewardTile : public QWidget
 {
 public:
     RewardTile(modgql::Reward reward, bool affordable, QWidget *parent)
         : QWidget(parent)
         , reward_(std::move(reward))
-        , usable_(this->reward_.enabled && this->reward_.inStock &&
-                  affordable)
+        , usable_(affordable)
     {
         this->setFixedSize(TILE_WIDTH, TILE_HEIGHT);
         this->setCursor(this->usable_ ? Qt::PointingHandCursor
@@ -127,15 +126,7 @@ public:
         {
             tip += QStringLiteral("\n\n") + this->reward_.prompt.trimmed();
         }
-        if (!this->reward_.enabled)
-        {
-            tip += QStringLiteral("\n\nGerade pausiert.");
-        }
-        else if (!this->reward_.inStock)
-        {
-            tip += QStringLiteral("\n\nGerade nicht verfügbar.");
-        }
-        else if (!affordable)
+        if (!affordable)
         {
             tip += QStringLiteral("\n\nDafür reichen die Punkte nicht.");
         }
@@ -887,13 +878,14 @@ void TwitchActionsPopup::showPoints(const modgql::ChannelPoints &channelPoints)
         delete item;
     }
 
-    this->rewardsEmpty_->setVisible(channelPoints.rewards.empty());
-    this->rewardsEmpty_->setText(
-        QStringLiteral("Dieser Kanal hat keine eigenen Belohnungen."));
-
     int index = 0;
     for (const auto &reward : channelPoints.rewards)
     {
+        // Paused or out of stock: left out, as it cannot be had now
+        if (!reward.enabled || !reward.inStock)
+        {
+            continue;
+        }
         auto *tile = new RewardTile(
             reward, channelPoints.balance >= reward.cost, nullptr);
         tile->onClick = [this, reward] {
@@ -903,6 +895,12 @@ void TwitchActionsPopup::showPoints(const modgql::ChannelPoints &channelPoints)
                                      index % TILE_COLUMNS);
         index++;
     }
+
+    this->rewardsEmpty_->setVisible(index == 0);
+    this->rewardsEmpty_->setText(
+        channelPoints.rewards.empty()
+            ? QStringLiteral("Dieser Kanal hat keine eigenen Belohnungen.")
+            : QStringLiteral("Gerade ist keine Belohnung aktiv."));
 }
 
 void TwitchActionsPopup::redeem(const modgql::Reward &reward)
