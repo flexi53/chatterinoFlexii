@@ -935,6 +935,8 @@ set(SOURCE_FILES
         widgets/dialogs/StreamManageWindow.hpp
         widgets/dialogs/SupporterWindow.cpp
         widgets/dialogs/SupporterWindow.hpp
+        widgets/dialogs/SuspicionWindow.cpp
+        widgets/dialogs/SuspicionWindow.hpp
         widgets/dialogs/UnbanRequestsWindow.cpp
         widgets/dialogs/UnbanRequestsWindow.hpp
         widgets/dialogs/AlertLevelBar.cpp

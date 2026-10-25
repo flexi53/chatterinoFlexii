@@ -217,6 +217,24 @@ void modComments(const QString &channelId, const QString &targetId,
                  std::function<void(std::vector<ModComment>)> onComments,
                  Failed onError);
 /// Leaves a note about @a targetId the channel's other moderators see
+/// Whether someone is banned or timed out in a channel, and why - as the
+/// moderators of that channel see it
+struct BanStatus {
+    QString channelId;
+    QDateTime createdAt;
+    /// Until when a timeout runs; invalid for a ban
+    QDateTime expiresAt;
+    bool permanent = false;
+    QString reason;
+    QString moderator;
+};
+/// The bans and timeouts of @a userId in each of @a channelIds that Twitch
+/// tells the login of - those it moderates. Channels with neither are left
+/// out, so are those Twitch would not say for.
+void banStatuses(const QStringList &channelIds, const QString &userId,
+                 std::function<void(std::vector<BanStatus>)> onDone,
+                 Failed onError);
+
 /// Whether the Twitch app login is an editor of the channel - who may
 /// change its title and category and run ads besides the broadcaster
 void isEditor(const QString &channelLogin, std::function<void(bool)> onDone,

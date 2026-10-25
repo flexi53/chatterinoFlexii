@@ -443,6 +443,7 @@ CommandController::CommandController(const Paths &paths)
     this->registerCommand("/crossban", &commands::crossBan);
     this->registerCommand("/crossunban", &commands::crossUnban);
     this->registerCommand("/unbanrequests", &commands::unbanRequests);
+    this->registerCommand("/verdacht", &commands::suspicion);
     this->registerCommand("/modlogs", &commands::modLogs);
     this->registerCommand("/leadmod", &commands::leadMod);
     this->registerCommand("/unleadmod", &commands::unleadMod);

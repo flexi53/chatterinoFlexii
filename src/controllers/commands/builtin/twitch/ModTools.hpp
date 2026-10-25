@@ -22,6 +22,9 @@ QString crossBan(const CommandContext &ctx);
 QString crossUnban(const CommandContext &ctx);
 /// /unbanrequests - the channel's unban requests
 QString unbanRequests(const CommandContext &ctx);
+/// /verdacht <user> - why Twitch holds them suspicious; the line
+/// "Verdächtig:" hands along what it knew
+QString suspicion(const CommandContext &ctx);
 /// /modlogs [range] - what the moderators did, e.g. /modlogs 7d
 QString modLogs(const CommandContext &ctx);
 /// /raidsend - the raid set up goes now

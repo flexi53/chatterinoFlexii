@@ -17,6 +17,7 @@
 #include "widgets/dialogs/CrossBanWindow.hpp"
 #include "widgets/dialogs/ModLogWindow.hpp"
 #include "widgets/dialogs/StreamManageWindow.hpp"
+#include "widgets/dialogs/SuspicionWindow.hpp"
 #include "widgets/dialogs/UnbanRequestsWindow.hpp"
 #include "widgets/Window.hpp"
 
@@ -253,6 +254,27 @@ QString unbanRequests(const CommandContext &ctx)
     auto *window = new UnbanRequestsWindow(ctx.twitchChannel->getName(),
                                            ctx.twitchChannel->roomId(),
                                            mainWindow());
+    window->showNear(mainWindow());
+    return "";
+}
+
+QString suspicion(const CommandContext &ctx)
+{
+    if (!usable(ctx, true, QStringLiteral("Benutzung: /verdacht <user>")))
+    {
+        return "";
+    }
+    // From the line: the id, what Twitch said and the sharing channels
+    const auto why = ctx.words.value(3);
+    const auto shared = ctx.words.value(4);
+    auto *window = new SuspicionWindow(
+        ctx.twitchChannel->getName(), ctx.twitchChannel->roomId(),
+        userIn(ctx), ctx.words.value(2),
+        why.isEmpty() ? QStringList() : why.split(',', Qt::SkipEmptyParts),
+        shared.isEmpty() || shared == QStringLiteral("-")
+            ? QStringList()
+            : shared.split(',', Qt::SkipEmptyParts),
+        mainWindow());
     window->showNear(mainWindow());
     return "";
 }

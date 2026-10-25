@@ -768,6 +768,34 @@ MessagePtr makeSuspiciousUserMessageHeader(
     }
     action(u"Bannen"_s, evader ? u"/ban %1 Bann-Umgehung"_s : u"/ban %1"_s);
 
+    // Why, as far as it can be found out - in a window of its own. What
+    // the event says goes along, as nothing else keeps it
+    QStringList why{restricted ? u"restricted"_s : u"monitored"_s};
+    if (evader)
+    {
+        why.append(likely ? u"likely"_s : u"possible"_s);
+    }
+    if (hasType(lib::suspicious_users::Type::SharedChannelBan))
+    {
+        why.append(u"shared"_s);
+    }
+    if (hasType(lib::suspicious_users::Type::Manual))
+    {
+        why.append(u"manual"_s);
+    }
+    QStringList shared;
+    for (const auto &id : event.sharedBanChannelIds)
+    {
+        shared.append(id.qt());
+    }
+    builder
+        .emplace<TextElement>(u"Warum?"_s, MessageElementFlag::Text,
+                              MessageColor::Link)
+        ->setLink({Link::UserAction,
+                   u"/verdacht %1 %2 %3 %4"_s.arg(
+                       login, event.userID.qt(), why.join(','),
+                       shared.isEmpty() ? u"-"_s : shared.join(','))});
+
     builder.setMessageAndSearchText(prefix % u" " % login % u" " %
                                     headerMessage);
 

@@ -19,6 +19,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <memory>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -1829,6 +1830,120 @@ void watchStreak(const QString &channelLogin,
             onError("Netzwerkfehler: " + result.formatError());
         })
         .execute();
+}
+
+void banStatuses(const QStringList &channelIds, const QString &userId,
+                 std::function<void(std::vector<BanStatus>)> onDone,
+                 Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    // Ids are numbers - anything else would not belong in the query
+    const auto isId = [](const QString &id) {
+        return !id.isEmpty() && std::ranges::all_of(id, [](QChar c) {
+                   return c.isDigit();
+               });
+    };
+    if (!isId(userId))
+    {
+        onDone({});
+        return;
+    }
+    QStringList ids;
+    for (const auto &id : channelIds)
+    {
+        if (isId(id) && !ids.contains(id))
+        {
+            ids.append(id);
+        }
+    }
+    if (ids.isEmpty())
+    {
+        onDone({});
+        return;
+    }
+
+    // One question for many channels, each under a name of its own; a
+    // channel Twitch will not answer for spoils only its own part
+    constexpr int PER_QUERY = 25;
+    const auto found = std::make_shared<std::vector<BanStatus>>();
+    const auto left = std::make_shared<int>(
+        int((ids.size() + PER_QUERY - 1) / PER_QUERY));
+    const auto anyAnswer = std::make_shared<bool>(false);
+    const auto lastError = std::make_shared<QString>();
+    const auto finish = [found, left, anyAnswer, lastError, onDone,
+                         onError] {
+        if (--*left > 0)
+        {
+            return;
+        }
+        if (!*anyAnswer && !lastError->isEmpty())
+        {
+            onError(*lastError);
+            return;
+        }
+        onDone(*found);
+    };
+
+    for (qsizetype start = 0; start < ids.size(); start += PER_QUERY)
+    {
+        const auto part = ids.mid(start, PER_QUERY);
+        QString query = QStringLiteral("query ChattiBanStatuses {");
+        for (qsizetype i = 0; i < part.size(); ++i)
+        {
+            query += QStringLiteral(
+                         " c%1: chatRoomBanStatus(channelID: \"%2\", "
+                         "userID: \"%3\") { createdAt expiresAt isPermanent "
+                         "reason moderator { login displayName } }")
+                         .arg(i)
+                         .arg(part[i], userId);
+        }
+        query += QStringLiteral(" }");
+        gqlRequest({{"query", query}}, true)
+            .onSuccess([part, found, anyAnswer, lastError,
+                        finish](const NetworkResult &result) {
+                const auto answer = firstAnswer(result.parseJsonValue());
+                const auto data = answer.value("data").toObject();
+                if (data.isEmpty())
+                {
+                    *lastError = explain(errorOf(answer, {}));
+                }
+                else
+                {
+                    *anyAnswer = true;
+                }
+                for (qsizetype i = 0; i < part.size(); ++i)
+                {
+                    const auto ban =
+                        data.value(QStringLiteral("c%1").arg(i)).toObject();
+                    if (ban.isEmpty())
+                    {
+                        continue;
+                    }
+                    const auto moderator = ban.value("moderator").toObject();
+                    found->push_back({
+                        .channelId = part[i],
+                        .createdAt = QDateTime::fromString(
+                            ban.value("createdAt").toString(), Qt::ISODate),
+                        .expiresAt = QDateTime::fromString(
+                            ban.value("expiresAt").toString(), Qt::ISODate),
+                        .permanent = ban.value("isPermanent").toBool(),
+                        .reason = ban.value("reason").toString(),
+                        .moderator = moderator.value("displayName").toString(
+                            moderator.value("login").toString()),
+                    });
+                }
+                finish();
+            })
+            .onError([lastError, finish](const NetworkResult &result) {
+                *lastError = "Netzwerkfehler: " + result.formatError();
+                finish();
+            })
+            .execute();
+    }
 }
 
 void shareWatchStreak(const QString &channelId, const QString &milestoneId,
