@@ -15,6 +15,7 @@
 namespace chatterino {
 
 class Channel;
+class TooltipWidget;
 
 /// ChattiFlexii, Eingabefeld: the sub badge you wear in this channel, as the
 /// chat shows it next to your name - with how many months it stands for.
@@ -36,9 +37,13 @@ public:
 
 protected:
     void paintContent(QPainter &painter) override;
+    void mouseOverUpdated() override;
 
 private:
     void refresh();
+    /// As the chat shows it over the badge: the picture, its name, the tier
+    /// and the months
+    void showTooltip();
 
     std::weak_ptr<Channel> channel_;
     std::optional<pajlada::Signals::ScopedConnection> subChanged_;
@@ -46,6 +51,7 @@ private:
     /// The picture may still be on its way - looked at again until it is
     QTimer waitForPicture_;
     int waits_ = 0;
+    TooltipWidget *tooltip_;
 };
 
 }  // namespace chatterino
