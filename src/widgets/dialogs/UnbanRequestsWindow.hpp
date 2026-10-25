@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "messages/Message.hpp"
 #include "providers/twitch/api/ModHelix.hpp"
 #include "widgets/dialogs/ModToolWindow.hpp"
 
@@ -18,9 +19,13 @@ class QWidget;
 
 namespace chatterino {
 
+class ChannelView;
+
 /// ChattiFlexii: the unban requests of a channel you moderate - /unbanrequests
-/// or the split's menu. The open ones first; one picked shows what the
-/// person wrote, and a note goes along with Entbannen or Ablehnen.
+/// or the split's menu. The requests on the left; one picked shows on the
+/// right what the person wrote, and below it their last messages in the
+/// channel - deleted ones too, to see why they were banned. A note goes
+/// along with Entbannen or Ablehnen.
 class UnbanRequestsWindow : public ModToolWindow
 {
 public:
@@ -31,6 +36,11 @@ private:
     void load();
     void showPicked();
     void resolve(bool approve);
+    /// The last messages of the person picked: what Twitch keeps for the
+    /// moderators, or what this chat saw of them without the Twitch login
+    void loadMessages(const modhelix::UnbanRequest &request);
+    void showMessages(const std::vector<MessagePtr> &messages,
+                      const QString &none);
 
     QString channelId_;
     std::vector<modhelix::UnbanRequest> requests_;
@@ -45,6 +55,8 @@ private:
     QPushButton *approve_{};
     QPushButton *deny_{};
     QWidget *actions_{};
+    QLabel *messagesNote_{};
+    ChannelView *messages_{};
 };
 
 }  // namespace chatterino

@@ -1783,6 +1783,7 @@ void watchStreak(const QString &channelLogin,
             WatchStreak streak;
             streak.liveStreamId =
                 user.value("stream").toObject().value("id").toString();
+            streak.channelId = user.value("id").toString();
 
             // A list of milestones, or one - the watch streak among them
             const auto milestones = self.value("viewerMilestones");
@@ -1800,6 +1801,7 @@ void watchStreak(const QString &channelLogin,
                     continue;
                 }
                 streak.value = milestone.value("value").toVariant().toInt();
+                streak.milestoneId = milestone.value("id").toString();
                 streak.state = milestone.value("state").toString();
                 // Lapsed, ended, reset - whatever word Twitch uses for a
                 // streak that no longer counts
@@ -1827,6 +1829,26 @@ void watchStreak(const QString &channelLogin,
             onError("Netzwerkfehler: " + result.formatError());
         })
         .execute();
+}
+
+void shareWatchStreak(const QString &channelId, const QString &milestoneId,
+                      Done onDone, Failed onError)
+{
+    // Field names found by asking Twitch's validation without a login
+    static const auto *mutation = R"(
+        mutation ChattiShareViewerMilestone(
+            $input: ShareViewerMilestoneInput!
+        ) {
+            shareViewerMilestone(input: $input) { error { code } }
+        }
+    )";
+    const QJsonObject input{
+        {"channelID", channelId},
+        {"milestoneID", milestoneId},
+    };
+    mutate({{"query", mutation}, {"variables", QJsonObject{{"input", input}}}},
+           "shareViewerMilestone", true, std::move(onDone),
+           std::move(onError));
 }
 
 void adSchedule(const QString &channelLogin,

@@ -10,6 +10,7 @@
 
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
@@ -60,10 +61,10 @@ WatchStreakButton::WatchStreakButton(BaseWidget *parent)
     QObject::connect(&this->poll_, &QTimer::timeout, this, [this] {
         this->refresh();
     });
-    // Asked again when the login comes or goes
     QObject::connect(this, &Button::leftClicked, this, [this] {
-        this->refresh();
+        this->clicked();
     });
+    // Asked again when the login comes or goes
     std::ignore = modgql::loginChanged().connect(
         [self = QPointer<WatchStreakButton>(this)] {
             if (self)
@@ -84,6 +85,7 @@ void WatchStreakButton::setChannel(const QString &login)
     this->value_ = 0;
     this->live_ = false;
     this->counted_ = false;
+    this->shareUntil_ = {};
     if (had && this->onStreakChanged)
     {
         this->onStreakChanged();
@@ -126,17 +128,23 @@ void WatchStreakButton::refresh()
             {
                 // A streak that lapsed keeps its number at Twitch - it is
                 // not shown, as Twitch does not show it either
-                self->show(streak.active ? streak.value : 0,
-                           streak.liveStreamId, streak.shareUntil,
-                           streak.state);
+                auto shown = streak;
+                if (!streak.active)
+                {
+                    shown.value = 0;
+                }
+                self->show(shown);
             }
         },
         [](const QString &) {});
 }
 
-void WatchStreakButton::show(int value, const QString &liveStreamId,
-                             const QDateTime &shareUntil, const QString &state)
+void WatchStreakButton::show(const modgql::WatchStreak &streak)
 {
+    const auto value = streak.value;
+    const auto &liveStreamId = streak.liveStreamId;
+    const auto &shareUntil = streak.shareUntil;
+    const auto &state = streak.state;
     const bool had = this->value_ > 0;
 
     // Whether the stream on now counted: the number went up while it was
@@ -156,11 +164,21 @@ void WatchStreakButton::show(int value, const QString &liveStreamId,
 
     this->value_ = value;
     this->live_ = !liveStreamId.isEmpty();
+    const bool shareable = shareUntil.isValid() &&
+                           shareUntil > QDateTime::currentDateTimeUtc();
     this->counted_ =
         this->live_ &&
-        (mine.value("countedIn").toString() == liveStreamId ||
-         (shareUntil.isValid() &&
-          shareUntil > QDateTime::currentDateTimeUtc()));
+        (mine.value("countedIn").toString() == liveStreamId || shareable);
+    // Shared already - from here or on twitch.tv, where Twitch then
+    // stops handing out the time
+    const bool shared = mine.value("sharedUntil").toString() ==
+                        shareUntil.toString(Qt::ISODate);
+    this->shareUntil_ =
+        shareable && !shared && value > 0 && !streak.milestoneId.isEmpty()
+            ? shareUntil
+            : QDateTime();
+    this->channelId_ = streak.channelId;
+    this->milestoneId_ = streak.milestoneId;
 
     QString tip = QStringLiteral("Watch-Streak in #%1: %2 %3 in Folge")
                       .arg(this->login_)
@@ -184,6 +202,10 @@ void WatchStreakButton::show(int value, const QString &liveStreamId,
             "(Hat er schon gezählt, bevor ChattiFlexii lief, merkt es das "
             "erst beim nächsten Stream.)");
     }
+    if (this->shareUntil_.isValid())
+    {
+        tip += QStringLiteral("\nKlicken, um sie im Chat zu teilen.");
+    }
     this->setToolTip(tip);
     // Wider for a longer number
     if (this->height() > 0)
@@ -196,6 +218,58 @@ void WatchStreakButton::show(int value, const QString &liveStreamId,
     {
         this->onStreakChanged();
     }
+}
+
+void WatchStreakButton::clicked()
+{
+    if (!this->shareUntil_.isValid() ||
+        this->shareUntil_ <= QDateTime::currentDateTimeUtc())
+    {
+        this->refresh();
+        return;
+    }
+    // A menu rather than at once: everyone in the chat sees it
+    auto *menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->addAction(QStringLiteral("Watch-Streak im Chat teilen (%1)")
+                        .arg(this->value_),
+                    this, [this] {
+                        this->share();
+                    });
+    menu->addAction(QStringLiteral("Neu laden"), this, [this] {
+        this->refresh();
+    });
+    menu->popup(this->mapToGlobal(QPoint(0, 0)) -
+                QPoint(0, menu->sizeHint().height()));
+}
+
+void WatchStreakButton::share()
+{
+    QPointer<WatchStreakButton> self(this);
+    const auto login = this->login_;
+    const auto until = this->shareUntil_;
+    modgql::shareWatchStreak(
+        this->channelId_, this->milestoneId_,
+        [self, login, until] {
+            if (!self || self->login_ != login)
+            {
+                return;
+            }
+            auto all = seen();
+            auto mine = all.value(login).toObject();
+            mine["sharedUntil"] = until.toString(Qt::ISODate);
+            all[login] = mine;
+            keepSeen(all);
+            self->shareUntil_ = {};
+            self->refresh();
+        },
+        [self](const QString &error) {
+            if (self)
+            {
+                self->setToolTip(
+                    QStringLiteral("Teilen ging nicht: %1").arg(error));
+            }
+        });
 }
 
 void WatchStreakButton::paintContent(QPainter &painter)
@@ -232,6 +306,13 @@ void WatchStreakButton::paintContent(QPainter &painter)
         painter.setPen(pen);
         painter.setBrush(Qt::NoBrush);
         painter.drawPath(flame());
+    }
+    if (this->shareUntil_.isValid())
+    {
+        // Ready to share, as Twitch marks it
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor("#eb0400"));
+        painter.drawEllipse(QPointF(15.5, 3.5), 2.6, 2.6);
     }
     painter.restore();
 

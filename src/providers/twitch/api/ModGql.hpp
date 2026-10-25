@@ -240,12 +240,19 @@ struct WatchStreak {
     bool active = true;
     /// The stream on now, empty while offline
     QString liveStreamId;
+    /// The channel's id and the milestone's, to share it by
+    QString channelId;
+    QString milestoneId;
     /// Until when a streak milestone just reached can be shared - set
     /// right after this stream counted
     QDateTime shareUntil;
 };
 void watchStreak(const QString &channelLogin,
                  std::function<void(WatchStreak)> onDone, Failed onError);
+/// Shares the watch streak just reached in the chat, as Twitch's own
+/// "Teilen" does - everyone in the channel sees it
+void shareWatchStreak(const QString &channelId, const QString &milestoneId,
+                      Done onDone, Failed onError);
 
 /// A channel's ad plan, as the Ads Manager on the dashboard shows it
 struct AdSchedule {

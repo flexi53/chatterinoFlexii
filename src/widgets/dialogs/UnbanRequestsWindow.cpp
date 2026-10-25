@@ -4,6 +4,13 @@
 
 #include "widgets/dialogs/UnbanRequestsWindow.hpp"
 
+#include "Application.hpp"
+#include "common/Channel.hpp"
+#include "providers/twitch/api/ModGql.hpp"
+#include "providers/twitch/TwitchIrcServer.hpp"
+#include "widgets/helper/ChannelView.hpp"
+#include "widgets/helper/HistoryLine.hpp"
+
 #include <QButtonGroup>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -12,6 +19,7 @@
 #include <QLocale>
 #include <QPointer>
 #include <QPushButton>
+#include <QSplitter>
 #include <QVBoxLayout>
 
 namespace chatterino {
@@ -41,7 +49,7 @@ UnbanRequestsWindow::UnbanRequestsWindow(const QString &channelLogin,
                                          const QString &channelId,
                                          QWidget *parent)
     : ModToolWindow(QStringLiteral("unbanRequests"), channelLogin,
-                    QStringLiteral("Entbannungsanträge"), QSize(460, 560),
+                    QStringLiteral("Entbannungsanträge"), QSize(860, 600),
                     parent)
     , channelId_(channelId)
 {
@@ -64,13 +72,17 @@ UnbanRequestsWindow::UnbanRequestsWindow(const QString &channelLogin,
     row->addWidget(reload);
     box->addLayout(row);
 
+    // The requests on the left, the one picked on the right
+    auto *split = new QSplitter(Qt::Horizontal);
+    split->setChildrenCollapsible(false);
     this->list_ = new QListWidget;
-    box->addWidget(this->list_, 1);
+    this->list_->setMinimumWidth(220);
+    split->addWidget(this->list_);
 
     // What the picked one wrote, and what to do with it
     this->details_ = new QWidget;
     auto *details = new QVBoxLayout(this->details_);
-    details->setContentsMargins(0, 4, 0, 0);
+    details->setContentsMargins(8, 0, 0, 0);
     this->who_ = new QLabel;
     auto font = this->who_->font();
     font.setBold(true);
@@ -96,8 +108,26 @@ UnbanRequestsWindow::UnbanRequestsWindow(const QString &channelLogin,
     this->approve_ = this->accentButton(QStringLiteral("Entbannen"));
     actions->addWidget(this->approve_);
     details->addWidget(this->actions_);
+
+    // Their last messages, to see what got them banned
+    auto *heading = new QLabel(QStringLiteral("Letzte Nachrichten im Chat"));
+    heading->setFont(font);
+    details->addSpacing(6);
+    details->addWidget(heading);
+    this->messagesNote_ = this->mutedLabel();
+    this->messagesNote_->setWordWrap(true);
+    details->addWidget(this->messagesNote_);
+    this->messages_ = new ChannelView(this, ChannelView::Context::UserCard);
+    this->messages_->setMinimumSize(320, 200);
+    this->messages_->setSizePolicy(QSizePolicy::Expanding,
+                                   QSizePolicy::Expanding);
+    details->addWidget(this->messages_, 1);
+
     this->details_->hide();
-    box->addWidget(this->details_);
+    split->addWidget(this->details_);
+    split->setStretchFactor(0, 2);
+    split->setStretchFactor(1, 3);
+    box->addWidget(split, 1);
 
     QObject::connect(this->which_, &QButtonGroup::idClicked, this, [this] {
         this->load();
@@ -207,6 +237,111 @@ void UnbanRequestsWindow::showPicked()
     }
     this->note_->clear();
     this->details_->show();
+    this->loadMessages(request);
+}
+
+void UnbanRequestsWindow::loadMessages(const modhelix::UnbanRequest &request)
+{
+    this->showMessages({}, QStringLiteral("Lädt …"));
+
+    QPointer<UnbanRequestsWindow> self(this);
+    const auto userId = request.userId;
+    const auto login = request.userLogin;
+    const auto name =
+        request.userName.isEmpty() ? request.userLogin : request.userName;
+    // Still the one picked when the answer comes
+    const auto stillPicked = [self, userId] {
+        if (!self)
+        {
+            return false;
+        }
+        const auto row = self->list_->currentRow();
+        return row >= 0 && row < int(self->requests_.size()) &&
+               self->requests_[row].userId == userId;
+    };
+
+    // Without the Twitch login: what this chat still holds of them
+    const auto seenHere = [self, login, stillPicked](const QString &why) {
+        if (!stillPicked())
+        {
+            return;
+        }
+        auto source =
+            getApp()->getTwitch()->getChannelOrEmpty(self->channelLogin_);
+        std::vector<MessagePtr> picked;
+        for (const auto &message : source->getMessageSnapshot())
+        {
+            if (message->flags.has(MessageFlag::Whisper))
+            {
+                continue;
+            }
+            if (message->loginName.compare(login, Qt::CaseInsensitive) == 0 ||
+                message->timeoutUser.compare(login, Qt::CaseInsensitive) == 0)
+            {
+                picked.push_back(message);
+            }
+        }
+        self->showMessages(
+            picked, why + QStringLiteral(" Auch dieser Chat hat nichts mehr "
+                                         "von der Person."));
+        if (!picked.empty())
+        {
+            self->messagesNote_->setText(
+                why + QStringLiteral(" Gezeigt wird, was dieser Chat noch "
+                                     "von der Person hat."));
+            self->messagesNote_->show();
+        }
+    };
+
+    if (!modgql::currentLogin())
+    {
+        seenHere(QStringLiteral("Für alles, was Twitch aufhebt, unter "
+                                "Twitch-Extras mit Twitch anmelden."));
+        return;
+    }
+    modgql::modLogMessages(
+        this->channelId_, userId,
+        [self, name, stillPicked](
+            const std::vector<modgql::ModLogMessage> &found) {
+            if (!stillPicked())
+            {
+                return;
+            }
+            std::vector<MessagePtr> messages;
+            for (const auto &message : found)
+            {
+                messages.push_back(historyLine(
+                    message.sentAt,
+                    message.senderDisplayName.isEmpty()
+                        ? name
+                        : message.senderDisplayName,
+                    message.senderColor, message.text, message.deleted,
+                    message.deletedBy));
+            }
+            self->showMessages(
+                messages,
+                QStringLiteral("Twitch hebt nichts von der Person auf."));
+        },
+        [seenHere](const QString &error) {
+            seenHere(QStringLiteral("Twitch: %1.").arg(error));
+        });
+}
+
+void UnbanRequestsWindow::showMessages(const std::vector<MessagePtr> &messages,
+                                       const QString &none)
+{
+    auto channel =
+        std::make_shared<Channel>(this->channelLogin_, Channel::Type::None);
+    for (const auto &message : messages)
+    {
+        channel->addMessage(message, MessageContext::Original);
+    }
+    this->messages_->setChannel(channel);
+    this->messages_->setSourceChannel(
+        getApp()->getTwitch()->getChannelOrEmpty(this->channelLogin_));
+    this->messages_->setVisible(!messages.empty());
+    this->messagesNote_->setText(messages.empty() ? none : QString());
+    this->messagesNote_->setVisible(messages.empty());
 }
 
 void UnbanRequestsWindow::resolve(bool approve)
