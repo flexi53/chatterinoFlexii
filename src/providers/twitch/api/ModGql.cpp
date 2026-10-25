@@ -1188,6 +1188,138 @@ void modComments(const QString &channelId, const QString &targetId,
         .execute();
 }
 
+namespace {
+
+/// Pages of the user card's log read at most - its chat messages are in
+/// it too, so a long one is cut off
+constexpr int MOD_LOG_PAGES = 10;
+
+void modLogCountsPage(const QString &channelId, const QString &targetId,
+                      const QJsonValue &cursor, int page,
+                      std::shared_ptr<ModLogCounts> counts,
+                      std::function<void(ModLogCounts)> onDone, Failed onError)
+{
+    static const auto *query = R"(
+        query ChattiModLogCounts($channelID: ID!, $targetID: ID!,
+                                 $cursor: Cursor) {
+            viewerCardModLogs(channelID: $channelID, targetID: $targetID) {
+                messages(first: 100, after: $cursor) {
+                    ... on ViewerCardModLogsMessagesConnection {
+                        pageInfo { hasNextPage }
+                        edges {
+                            cursor
+                            node {
+                                ... on ViewerCardModLogsModActionsMessage {
+                                    content { fallbackString }
+                                }
+                            }
+                        }
+                    }
+                    ... on ViewerCardModLogsMessagesError { code }
+                    __typename
+                }
+            }
+        }
+    )";
+    gqlRequest({{"query", query},
+                {"variables", QJsonObject{{"channelID", channelId},
+                                          {"targetID", targetId},
+                                          {"cursor", cursor}}}},
+               false)
+        .onSuccess([=](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onError(explain(error));
+                return;
+            }
+            const auto messages = answer.value("data")
+                                      .toObject()
+                                      .value("viewerCardModLogs")
+                                      .toObject()
+                                      .value("messages")
+                                      .toObject();
+            if (messages.value("__typename").toString().endsWith("Error"))
+            {
+                onError(explain(messages.value("code").toString(
+                    QStringLiteral("Twitch gibt den Verlauf nicht heraus."))));
+                return;
+            }
+            const auto edges = messages.value("edges").toArray();
+            for (const auto &value : edges)
+            {
+                // Twitch says what was done only in words, in English here:
+                // "... banned ...", "... timed out ...", and their undoing
+                const auto text = value.toObject()
+                                      .value("node")
+                                      .toObject()
+                                      .value("content")
+                                      .toObject()
+                                      .value("fallbackString")
+                                      .toString()
+                                      .toLower();
+                if (text.isEmpty())
+                {
+                    continue;
+                }
+                qCDebug(chatterinoTwitch) << "mod log action:" << text;
+                if (text.contains("unban") || text.contains("untimed") ||
+                    text.contains("untimeout") ||
+                    text.contains("removed") || text.contains("lifted"))
+                {
+                    continue;
+                }
+                if (text.contains("timed out") || text.contains("timeout"))
+                {
+                    counts->timeouts++;
+                }
+                else if (text.contains("banned") || text.contains(" ban"))
+                {
+                    counts->bans++;
+                }
+            }
+            const bool more = messages.value("pageInfo")
+                                  .toObject()
+                                  .value("hasNextPage")
+                                  .toBool() &&
+                              !edges.isEmpty();
+            if (!more)
+            {
+                onDone(*counts);
+                return;
+            }
+            if (page + 1 >= MOD_LOG_PAGES)
+            {
+                counts->complete = false;
+                onDone(*counts);
+                return;
+            }
+            modLogCountsPage(channelId, targetId,
+                             edges.last().toObject().value("cursor"), page + 1,
+                             counts, onDone, onError);
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+}  // namespace
+
+void modLogCounts(const QString &channelId, const QString &targetId,
+                  std::function<void(ModLogCounts)> onDone, Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    modLogCountsPage(channelId, targetId, QJsonValue::Null, 0,
+                     std::make_shared<ModLogCounts>(), std::move(onDone),
+                     std::move(onError));
+}
+
 void addModComment(const QString &channelId, const QString &targetId,
                    const QString &text, Done onDone, Failed onError)
 {

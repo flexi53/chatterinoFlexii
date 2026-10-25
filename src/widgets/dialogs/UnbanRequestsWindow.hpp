@@ -23,7 +23,7 @@ class ChannelView;
 
 /// ChattiFlexii: the unban requests of a channel you moderate - /unbanrequests
 /// or the split's menu. The requests on the left; one picked shows on the
-/// right what the person wrote, and below it their last messages in the
+/// right how often the person was banned and timed out, what they wrote, and below it their last messages in the
 /// channel - deleted ones too, to see why they were banned. A note goes
 /// along with Entbannen or Ablehnen.
 class UnbanRequestsWindow : public ModToolWindow
@@ -39,6 +39,8 @@ private:
     /// The last messages of the person picked: what Twitch keeps for the
     /// moderators, or what this chat saw of them without the Twitch login
     void loadMessages(const modhelix::UnbanRequest &request);
+    /// How often the person picked was banned and timed out in the channel
+    void loadRecord(const modhelix::UnbanRequest &request);
     void showMessages(const std::vector<MessagePtr> &messages,
                       const QString &none);
 
@@ -49,6 +51,7 @@ private:
     QListWidget *list_{};
     QWidget *details_{};
     QLabel *who_{};
+    QLabel *record_{};
     QLabel *text_{};
     QLabel *outcome_{};
     QLineEdit *note_{};

@@ -89,6 +89,8 @@ UnbanRequestsWindow::UnbanRequestsWindow(const QString &channelLogin,
     this->who_->setFont(font);
     this->who_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     details->addWidget(this->who_);
+    this->record_ = this->mutedLabel();
+    details->addWidget(this->record_);
     this->text_ = new QLabel;
     this->text_->setWordWrap(true);
     this->text_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -237,7 +239,59 @@ void UnbanRequestsWindow::showPicked()
     }
     this->note_->clear();
     this->details_->show();
+    this->loadRecord(request);
     this->loadMessages(request);
+}
+
+void UnbanRequestsWindow::loadRecord(const modhelix::UnbanRequest &request)
+{
+    if (!modgql::currentLogin())
+    {
+        this->record_->setText(QStringLiteral(
+            "Bans und Timeouts: unter Twitch-Extras mit Twitch anmelden."));
+        return;
+    }
+    this->record_->setText(QStringLiteral("Bans und Timeouts: lädt …"));
+
+    QPointer<UnbanRequestsWindow> self(this);
+    const auto userId = request.userId;
+    const auto stillPicked = [self, userId] {
+        if (!self)
+        {
+            return false;
+        }
+        const auto row = self->list_->currentRow();
+        return row >= 0 && row < int(self->requests_.size()) &&
+               self->requests_[row].userId == userId;
+    };
+    modgql::modLogCounts(
+        this->channelId_, userId,
+        [self, stillPicked](const modgql::ModLogCounts &counts) {
+            if (!stillPicked())
+            {
+                return;
+            }
+            // A cut-off log only says at least that many
+            const auto many = [&counts](int n) {
+                return counts.complete ? QString::number(n)
+                                       : QStringLiteral("mind. %1").arg(n);
+            };
+            self->record_->setText(
+                QStringLiteral("%1 %2 · %3 %4 in diesem Kanal")
+                    .arg(many(counts.bans),
+                         counts.bans == 1 ? QStringLiteral("Ban")
+                                          : QStringLiteral("Bans"),
+                         many(counts.timeouts),
+                         counts.timeouts == 1 ? QStringLiteral("Timeout")
+                                              : QStringLiteral("Timeouts")));
+        },
+        [self, stillPicked](const QString &error) {
+            if (stillPicked())
+            {
+                self->record_->setText(
+                    QStringLiteral("Bans und Timeouts: %1").arg(error));
+            }
+        });
 }
 
 void UnbanRequestsWindow::loadMessages(const modhelix::UnbanRequest &request)
