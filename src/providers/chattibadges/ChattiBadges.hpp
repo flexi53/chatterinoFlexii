@@ -101,6 +101,8 @@ struct Me {
     int paintAngle = 90;
     /// Whether it goes before their 7TV paint
     bool paintFirst = false;
+    /// The supporters' animated gold instead of colours
+    bool paintGold = false;
 };
 
 /// Someone an admin made a supporter
@@ -153,8 +155,9 @@ void addSupporter(const QString &login, QObject *caller,
 void removeSupporter(const QString &userId, QObject *caller,
                      std::function<void()> done, Failed failed);
 
-/// A supporter's name colour: one colour, or two or three as a gradient
-void setPaint(const QStringList &colors, int angle, bool first,
+/// One's name colour: one colour, or two or three as a gradient - or for
+/// a supporter the animated gold
+void setPaint(const QStringList &colors, int angle, bool first, bool gold,
               QObject *caller, std::function<void()> done, Failed failed);
 void removePaint(QObject *caller, std::function<void()> done, Failed failed);
 

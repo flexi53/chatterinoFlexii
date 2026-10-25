@@ -225,18 +225,25 @@ async function handle(request, env) {
             };
         }
         const status = await readStatus(env);
-        // Supporters' name colours, by login - only while they are one
+        // Name colours, by login - everyone's own colour or gradient, and
+        // the animated gold for supporters, only while they are one
         const supporters = await readSupporters(env);
         const paints = {};
         for (const [id, paint] of Object.entries(await readPaints(env))) {
-            if (id in supporters && paint.login) {
-                paints[paint.login] = {
-                    colors: paint.colors,
-                    angle: paint.angle,
-                    // Shown before one's 7TV paint, as the supporter chose
-                    first: Boolean(paint.first),
-                };
+            if (!paint.login) {
+                continue;
             }
+            const gold = Boolean(paint.gold) && id in supporters;
+            if (!gold && !(paint.colors || []).length) {
+                continue;
+            }
+            paints[paint.login] = {
+                colors: paint.colors || [],
+                angle: paint.angle,
+                gold,
+                // Shown before one's 7TV paint, as they chose
+                first: Boolean(paint.first),
+            };
         }
         return json({
             users,
@@ -466,11 +473,9 @@ async function handle(request, env) {
         return json({ removed: true });
     }
 
-    // A supporter's name colour: one colour, or two or three as a gradient
+    // One's name colour: one colour, or two or three as a gradient - and
+    // for supporters the animated gold
     if (method === "POST" && parts.length === 1 && parts[0] === "paint") {
-        if (!(user.id in (await readSupporters(env)))) {
-            return fail(403, "Nur für Supporter.");
-        }
         let body;
         try {
             body = await request.json();
@@ -481,12 +486,16 @@ async function handle(request, env) {
             .map((c) => String(c))
             .filter((c) => /^#[0-9a-fA-F]{6}$/.test(c))
             .slice(0, 3);
-        if (colors.length === 0) {
+        const gold = Boolean(body.gold);
+        if (gold && !(user.id in (await readSupporters(env)))) {
+            return fail(403, "Das Gold gibt es nur für Supporter.");
+        }
+        if (colors.length === 0 && !gold) {
             return fail(400, "Keine Farbe.");
         }
         const angle = Math.max(0, Math.min(359, Math.round(Number(body.angle) || 90)));
         const paints = await readPaints(env);
-        paints[user.id] = { login: user.login, colors, angle,
+        paints[user.id] = { login: user.login, colors, angle, gold,
                             first: Boolean(body.first) };
         await env.BADGES.put("paints", JSON.stringify(paints));
         return json({ paint: paints[user.id] });

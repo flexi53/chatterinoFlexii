@@ -514,6 +514,8 @@ set(SOURCE_FILES
         providers/seventv/paints/PaintDropShadow.hpp
         providers/seventv/paints/PaintDropShadow.cpp
         providers/seventv/paints/LinearGradientPaint.hpp
+        providers/seventv/paints/GoldPaint.cpp
+        providers/seventv/paints/GoldPaint.hpp
         providers/seventv/paints/LinearGradientPaint.cpp
         providers/seventv/paints/RadialGradientPaint.hpp
         providers/seventv/paints/RadialGradientPaint.cpp

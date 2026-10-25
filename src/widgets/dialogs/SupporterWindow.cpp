@@ -38,8 +38,9 @@ SupporterWindow::SupporterWindow(QWidget *parent)
     auto *pitch = new QLabel(QStringLiteral(
         "<b style=\"font-size:15px\">Das goldene F</b><br>"
         "Unterstütze ChattiFlexii einmalig mit 5 € und trag das goldene, "
-        "funkelnde F neben deinem Namen - in jedem ChattiFlexii, für alle "
-        "zu sehen."));
+        "funkelnde F neben deinem Namen - und auf Wunsch deinen Namen "
+        "selbst in animiertem, leuchtendem Gold. In jedem ChattiFlexii, für "
+        "alle zu sehen."));
     pitch->setTextFormat(Qt::RichText);
     pitch->setWordWrap(true);
     top->addWidget(pitch, 1);
