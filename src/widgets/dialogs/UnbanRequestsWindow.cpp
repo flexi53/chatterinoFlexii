@@ -8,6 +8,7 @@
 #include "common/Channel.hpp"
 #include "providers/twitch/api/ModGql.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
+#include "util/Twitch.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/HistoryLine.hpp"
 
@@ -88,7 +89,15 @@ UnbanRequestsWindow::UnbanRequestsWindow(const QString &channelLogin,
     font.setBold(true);
     this->who_->setFont(font);
     this->who_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    details->addWidget(this->who_);
+    // Twitch's own user card, for the bans and timeouts as Twitch counts them
+    auto *whoRow = new QHBoxLayout;
+    whoRow->addWidget(this->who_, 1);
+    auto *usercard = this->quietButton(QStringLiteral("Twitch-Usercard"));
+    usercard->setToolTip(QStringLiteral(
+        "Öffnet die User-Karte auf twitch.tv - mit den Bans und Timeouts, "
+        "wie Twitch sie zählt."));
+    whoRow->addWidget(usercard);
+    details->addLayout(whoRow);
     this->text_ = new QLabel;
     this->text_->setWordWrap(true);
     this->text_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -139,6 +148,14 @@ UnbanRequestsWindow::UnbanRequestsWindow(const QString &channelLogin,
                      [this] {
                          this->showPicked();
                      });
+    QObject::connect(usercard, &QPushButton::clicked, this, [this] {
+        const auto row = this->list_->currentRow();
+        if (row >= 0 && row < int(this->requests_.size()))
+        {
+            openTwitchUsercard(this->channelLogin_,
+                               this->requests_[row].userLogin);
+        }
+    });
     QObject::connect(this->approve_, &QPushButton::clicked, this, [this] {
         this->resolve(true);
     });

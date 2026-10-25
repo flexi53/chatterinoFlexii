@@ -23,7 +23,7 @@ class ChannelView;
 
 /// ChattiFlexii: the unban requests of a channel you moderate - /unbanrequests
 /// or the split's menu. The requests on the left; one picked shows on the
-/// right what the person wrote, and below it their last messages in the
+/// right what the person wrote, a button to their user card on twitch.tv, and below it their last messages in the
 /// channel - deleted ones too, to see why they were banned. A note goes
 /// along with Entbannen or Ablehnen.
 class UnbanRequestsWindow : public ModToolWindow
