@@ -509,9 +509,11 @@ public:
         QDateTime heldAt;
     };
     /// ChattiFlexii: the sub badge the chat account wears here, as Twitch
-    /// says on joining and with each message sent - its version (empty when
-    /// not subscribed) and the months it stands for
-    void setOwnSub(const QString &version, int months);
+    /// says on joining and with each message sent - its set ("subscriber" or
+    /// "founder"), its version (empty when not subscribed) and the months it
+    /// stands for
+    void setOwnSub(const QString &set, const QString &version, int months);
+    const QString &ownSubSet() const;
     const QString &ownSubVersion() const;
     int ownSubMonths() const;
     pajlada::Signals::NoArgSignal ownSubChanged;
@@ -729,6 +731,7 @@ private:
     std::optional<PubSubHypeTrain> hypeTrain_;
     std::optional<PubSubRaid> raid_;
     std::vector<HeldMessage> heldMessages_;
+    QString ownSubSet_;
     QString ownSubVersion_;
     int ownSubMonths_ = 0;
     /// Incremented before each getPinnedChatMessage request so that stale

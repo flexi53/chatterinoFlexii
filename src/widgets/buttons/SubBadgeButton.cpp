@@ -21,16 +21,16 @@ namespace {
 constexpr int PICTURE_WAIT_MS = 400;
 constexpr int MAX_WAITS = 15;
 
-/// The channel's own sub badge for @a version, else Twitch's general one
-std::optional<EmotePtr> subBadge(const TwitchChannel &channel,
-                                 const QString &version)
+/// The channel's own sub (or founder) badge worn, else Twitch's general one
+std::optional<EmotePtr> subBadge(const TwitchChannel &channel)
 {
-    if (auto own = channel.twitchBadge(QStringLiteral("subscriber"), version))
+    const auto &set = channel.ownSubSet();
+    const auto &version = channel.ownSubVersion();
+    if (auto own = channel.twitchBadge(set, version))
     {
         return own;
     }
-    return getApp()->getTwitchBadges()->badge(QStringLiteral("subscriber"),
-                                              version);
+    return getApp()->getTwitchBadges()->badge(set, version);
 }
 
 }  // namespace
@@ -100,7 +100,7 @@ void SubBadgeButton::refresh()
                              .arg(months == 1 ? QStringLiteral("Monat")
                                               : QStringLiteral("Monaten"))
                        : QStringLiteral("Sub in #%1").arg(twitch->getName());
-        if (const auto badge = subBadge(*twitch, twitch->ownSubVersion()))
+        if (const auto badge = subBadge(*twitch))
         {
             tip = (*badge)->tooltip.string + QStringLiteral(" - ") + tip;
         }
@@ -124,7 +124,7 @@ void SubBadgeButton::paintContent(QPainter &painter)
     {
         return;
     }
-    const auto badge = subBadge(*twitch, twitch->ownSubVersion());
+    const auto badge = subBadge(*twitch);
     if (!badge)
     {
         return;

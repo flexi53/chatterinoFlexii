@@ -258,6 +258,17 @@ QMap<QString, QString> parseBadges(const QString &badgesString)
     return badges;
 }
 
+/// ChattiFlexii: hands on the sub badge the chat account wears - the founder
+/// badge stands in for the sub badge of the channel's first subs
+void setOwnSub(TwitchChannel &channel, const QMap<QString, QString> &badges,
+               const QString &badgeInfo)
+{
+    const auto set = badges.contains("founder") ? QStringLiteral("founder")
+                                                : QStringLiteral("subscriber");
+    channel.setOwnSub(set, badges.value(set),
+                      parseBadges(badgeInfo).value(set).toInt());
+}
+
 struct ReplyContext {
     std::shared_ptr<MessageThread> thread;
     MessagePtr parent;
@@ -478,11 +489,8 @@ void IrcMessageHandler::parsePrivMessageInto(
                             parsedBadges.contains("lead_moderator"));
             channel->setVIP(parsedBadges.contains("vip"));
             channel->setStaff(parsedBadges.contains("staff"));
-            channel->setOwnSub(
-                parsedBadges.value("subscriber"),
-                parseBadges(message->tag("badge-info").toString())
-                    .value("subscriber")
-                    .toInt());
+            setOwnSub(*channel, parsedBadges,
+                      message->tag("badge-info").toString());
         }
 
         if (!channel->isLoadingRecentMessages())
@@ -735,11 +743,8 @@ void IrcMessageHandler::handleUserStateMessage(Communi::IrcMessage *message)
             tc->setVIP(parsedBadges.contains("vip"));
             tc->setStaff(parsedBadges.contains("staff"));
             // ChattiFlexii: the sub badge worn here, for the input bar
-            tc->setOwnSub(
-                parsedBadges.value("subscriber"),
-                parseBadges(message->tag("badge-info").toString())
-                    .value("subscriber")
-                    .toInt());
+            setOwnSub(*tc, parsedBadges,
+                      message->tag("badge-info").toString());
 
             hasModBadge = parsedBadges.contains("moderator") ||
                           parsedBadges.contains("lead_moderator");

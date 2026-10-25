@@ -2870,15 +2870,23 @@ const PubSubRaid *TwitchChannel::currentRaid() const
     return this->raid_ ? &*this->raid_ : nullptr;
 }
 
-void TwitchChannel::setOwnSub(const QString &version, int months)
+void TwitchChannel::setOwnSub(const QString &set, const QString &version,
+                              int months)
 {
-    if (version == this->ownSubVersion_ && months == this->ownSubMonths_)
+    if (set == this->ownSubSet_ && version == this->ownSubVersion_ &&
+        months == this->ownSubMonths_)
     {
         return;
     }
+    this->ownSubSet_ = set;
     this->ownSubVersion_ = version;
     this->ownSubMonths_ = months;
     this->ownSubChanged.invoke();
+}
+
+const QString &TwitchChannel::ownSubSet() const
+{
+    return this->ownSubSet_;
 }
 
 const QString &TwitchChannel::ownSubVersion() const
