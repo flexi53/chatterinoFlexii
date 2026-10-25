@@ -212,18 +212,6 @@ void modActions(const QString &channelId, const QString &cursor,
 void modLogMessages(const QString &channelId, const QString &senderId,
                     std::function<void(std::vector<ModLogMessage>)> onMessages,
                     Failed onError);
-/// How often someone was banned and timed out in a channel, as the user
-/// card's mod log lists it
-struct ModLogCounts {
-    int bans = 0;
-    int timeouts = 0;
-    /// False when the log ran longer than was read - the numbers are then
-    /// at least that many
-    bool complete = true;
-};
-void modLogCounts(const QString &channelId, const QString &targetId,
-                  std::function<void(ModLogCounts)> onDone, Failed onError);
-
 /// The notes moderators left about @a targetId in the channel, oldest first
 void modComments(const QString &channelId, const QString &targetId,
                  std::function<void(std::vector<ModComment>)> onComments,
