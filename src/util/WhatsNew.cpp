@@ -35,13 +35,130 @@ struct Release {
 
 /// Newest first. Add to the top when something lands that is worth telling
 /// the user about; everything above what they last saw is shown at once.
-const std::array<Release, 18> RELEASES{{
+const std::array<Release, 22> RELEASES{{
+    {"25 October 2026",
+     "20. bis 25. Oktober 2026",
+     {
+         "Mod-Werkzeuge: /crossban und /crossunban für alle deine Kanäle, "
+         "/modlogs, /raidsend, Lead-Mod und Editor vergeben, und ein Menü "
+         "dafür in der Titelleiste. Die Entbannungsanträge zeigen links die "
+         "Anträge und rechts die letzten Nachrichten der Person - auch "
+         "gelöschte, damit du siehst, warum sie gebannt wurde.",
+         "Die Usercard zeigt unter „Früher:“, wie jemand vorher hieß, lässt "
+         "sich größer ziehen und merkt sich Größe und Platz.",
+         "Was AutoMod zurückhält, liegt als Banner auf dem Chat. Wer "
+         "vermutlich einen Bann umgeht, steht als „Verdächtig:“ in Rot oder "
+         "Gelb da, mit Einschränken, Beobachten, Unbedenklich und Bannen "
+         "direkt in der Zeile.",
+         "Mod-Alarme: Ein Grund geht mit dem Timeout oder Bann mit, die "
+         "Fenster zeigen den Kanal in seiner Farbe, und ein Satz auf der "
+         "Wortliste wird auch anders formuliert gefunden.",
+         "Für Streamer und Editoren: Doppelklick auf die Titelleiste ändert "
+         "Titel und Kategorie, mit den früher benutzten Titeln zum "
+         "Anklicken. Werbung startest, planst und verschiebst du in einem "
+         "eigenen Fenster.",
+         "GIFs aus Twitchs GIF-Auswahl erscheinen im Chat und lassen sich "
+         "über den GIF-Knopf oder /gif schicken. Braucht die Anmeldung unter "
+         "Twitch-Extras.",
+         "In der Eingabezeile: deine Watch-Streak als Flamme - mit rotem "
+         "Punkt, wenn du sie im Chat teilen kannst - und das Sub-Badge, das "
+         "du im Kanal trägst. Clip- und GIF-Knopf sind nur da, wo du sie "
+         "benutzen darfst.",
+         "Unter dem Chat darf jetzt auch ein animiertes GIF, WebP oder ein "
+         "Video liegen. Neues Theme „ChattiFlexii“ in den Farben des Logos.",
+         "Chatti-Badge: Jeder gibt seinem Namen eine Farbe oder einen "
+         "Verlauf, sichtbar in jedem ChattiFlexii. Der goldene Pfeil oben "
+         "führt zu „Supporter werden“ - Supporter bekommen ein glänzendes, "
+         "animiertes Gold.",
+         "/bot schreibt mit Twitchs Bot-Badge. Dafür braucht es eine eigene "
+         "Twitch-App, unter Twitch-Extras -> Bot-Badge.",
+     }},
+    {"18 October 2026",
+     "8. bis 18. Oktober 2026",
+     {
+         "Twitch-Extras, eine neue Seite: Mit deiner Twitch-Anmeldung "
+         "stimmst du ab, wettest und löst Kanalpunkte ein - auch die "
+         "Belohnungen, die jeder Kanal hat: Nachricht hervorheben, im "
+         "Sub-Only-Modus schreiben, Emote freischalten. Mods starten "
+         "Umfragen und Vorhersagen. Deine Punkte stehen neben der Eingabe.",
+         "Ein geplanter Raid erscheint als Banner - Mods schicken ihn sofort "
+         "los oder brechen ihn ab. Jede Art von Banner schaltest du einzeln "
+         "an und aus, und welche Ereignisse Symbol und Streifen bekommen "
+         "ebenso.",
+         "Usercard: Mods sehen, was Twitch von jemandem aufhebt, und die "
+         "Notizen der anderen Mods. Als Streamer machst du jemanden von "
+         "dort zum Editor.",
+         "Chatti-Badge: Wer ChattiFlexii benutzt, trägt dessen Badge. Eigene "
+         "Badges lädst du hoch, auch animiert - nach der Freigabe sieht "
+         "sie jedes ChattiFlexii. Die Reihenfolge aller Badges stellst du "
+         "unter Aussehen -> Chat ein.",
+         "Die Alarme haben ihre eigene Seite, Mod-Alarme, mit den Kanälen, "
+         "in denen sie laufen. Mod-Highlights kann die Mods aller Kanäle "
+         "markieren, die whosthemod kennt.",
+         "Ein Pin-Knopf neben den Moderationsknöpfen und /pin @user. Ein "
+         "Split kann „Display only“ sein - ganz ohne Eingabezeile.",
+         "Ein neues Logo: ein F aus Pinselstrichen.",
+     }},
+    {"4 October 2026",
+     "28. September bis 4. Oktober 2026",
+     {
+         "Banner auf dem Chat: die angepinnte Nachricht in jedem Kanal, "
+         "Umfragen und Vorhersagen mit einem Balken für die Zeit, die noch "
+         "bleibt, und der Hype-Train mit seinem Level.",
+         "Ein Bild deiner Wahl unter dem Chat, für jeden Chat eigens - unter "
+         "Aussehen -> Chat.",
+         "Ein Bereich unten im Fenster, der beim Tab-Wechsel bleibt - etwa "
+         "für die Erwähnungen. „Keep at the bottom“ im Menü eines Splits "
+         "schickt ihn dorthin.",
+         "Mit Alt beim Ziehen einer Grenze bleibt Platz zwischen zwei Chats "
+         "frei. Die Titelleiste nutzt zwei Zeilen, mit der Kurve darüber.",
+         "Emotes werden auch ohne Doppelpunkt vorgeschlagen, und Enter "
+         "schickt die Nachricht ab, egal welche Auswahl gerade offen ist.",
+         "Die Einstellungsseiten stehen in Gruppen, die von ChattiFlexii "
+         "zuerst.",
+     }},
+    {"27 September 2026",
+     "20. bis 27. September 2026",
+     {
+         "Mod-Alarme: ein Alarm für Wörter auf deiner Liste, mit eigenen "
+         "Stufen je Wort. Ein Bann kann eine Stufe sein, aus dem Alarm "
+         "heraus verwarnst du, und der Emote-Alarm löscht so viele "
+         "Nachrichten, wie du sagst. Die Glocke in der Eingabezeile schaltet "
+         "die Alarme für einen Kanal stumm.",
+         "Moderation: /nuke <Satz> sammelt alle, die ihn geschrieben haben, "
+         "in einem Fenster mit einem Timeout-Knopf für alle. AutoMods "
+         "gesperrte Wörter mit /blockterm, /unblockterm und /blockterms. "
+         "Ein Timeout gilt für die ganze Shared-Chat-Runde.",
+         "/hide <Name> blendet jemanden nur für dich aus, /unhide holt ihn "
+         "zurück. Tippst du /, werden die Befehle vorgeschlagen.",
+         "Titelleiste, eine eigene Seite: Teile per Ziehen anordnen, und die "
+         "Kurve zeigt beim Drüberfahren, wie ein Abschnitt des Streams war - "
+         "Nachrichten, Zuschauer und was passiert ist. Ein Knopf öffnet den "
+         "Kanal auf TwitchTracker.",
+         "Badges: ein Fenster wie die Chat-Identität auf twitch.tv, um aus "
+         "der Eingabezeile zu wählen, welches Badge du trägst. HallOfBadges "
+         "meldet im Tab „Neue Badges“, wenn ein neues zu haben ist.",
+         "Mod-Highlights hat den Tab „Mod-Änderungen“: wer in deinen "
+         "Kanälen Mod geworden ist und wer nicht mehr.",
+         "Notizen, eine eigene Seite: alles, was du über Leute notiert hast, "
+         "mit einem Stift vor ihrem Namen im Chat. „Merken“ im Rechtsklick "
+         "legt eine Nachricht in den Tab „Gemerkt“. Ein Clip-Knopf in der "
+         "Eingabezeile clippt mit einem Klick.",
+         "Usercard: verwarnen wie auf twitch.tv, und ihr Chat und ihre "
+         "7TV-Seite einen Klick entfernt.",
+         "Der Tab folgt dem Streamer, den du im Browser schaust - mit der "
+         "Chatterino-Browsererweiterung und der Kette in der Eingabezeile.",
+         "Aussehen: zwei neue Looks, Compact und Flat, zehn Logos zur Wahl "
+         "und ein Rand um den Tab, auf dem du bist. Stumme Kanäle sieht man "
+         "am Tab, und eine Nachricht, die dich beim Namen nennt, blinkt "
+         "dreimal.",
+     }},
     {"19 September 2026 (11)",
      "19. September 2026 - Nachtrag 10",
      {
-         "Look -> Chat: auf Wunsch ein kleines Profilbild vor jedem Namen im "
-         "Chat. Look -> Tabs: ein roter Rand um den Split, in den du tippst.",
-         "Ansichten: Unter Export & Import speicherst du alle Einstellungen "
+         "Aussehen -> Chat: auf Wunsch ein kleines Profilbild vor jedem Namen im "
+         "Chat. Aussehen -> Tabs: ein roter Rand um den Split, in den du tippst.",
+         "Ansichten: Unter Sichern & Übertragen speicherst du alle Einstellungen "
          "unter einem Namen - etwa „Moderieren“ und „Entspannt“ - und wechselst "
          "mit einem Klick, auch per Rechtsklick auf die Tab-Leiste. Was du "
          "vorher hattest, bleibt als „Vor dem Wechsel“ erhalten.",
@@ -57,11 +174,11 @@ const std::array<Release, 18> RELEASES{{
     {"19 September 2026 (9)",
      "19. September 2026 - Nachtrag 8",
      {
-         "Look -> Tabs: ein roter Live-Ring ums Profilbild statt des "
+         "Aussehen -> Tabs: ein roter Live-Ring ums Profilbild statt des "
          "Punkts, und im Split-Kopf auf Wunsch das Bild des Kanals, das "
          "Cover dessen, was er streamt, und eine kleine Kurve, wie viel im "
          "Chat los ist.",
-         "Look -> Chat: Subs ⭐, Gifts 🎁, Raids 🚀, Ankündigungen 📣, "
+         "Aussehen -> Chat: Subs ⭐, Gifts 🎁, Raids 🚀, Ankündigungen 📣, "
          "Timeouts ⏱️, Banns 🔨 und mehr bekommen ein Symbol und eine Farbe, "
          "und Nachrichten, die dich erwähnen, leuchten kurz auf.",
          "Alles ist am Anfang aus - jeder Bereich hat seinen "
@@ -97,17 +214,17 @@ const std::array<Release, 18> RELEASES{{
      {
          "Die Rollen-Streifen nehmen jetzt von selbst die Farben deiner "
          "Badge-Highlights (Highlights -> Badges). Wo eine Rolle so eine "
-         "Farbe hat, ist das Feld unter Look -> Chat ausgegraut; für die "
+         "Farbe hat, ist das Feld unter Aussehen -> Chat ausgegraut; für die "
          "übrigen stellst du die Farbe dort ein.",
          "Neue Nachrichten blenden weicher ein und gleiten an ihren Platz. "
-         "Dazu passt „Chat weich nachrutschen lassen“ unter Look -> Chat, "
+         "Dazu passt „Chat weich nachrutschen lassen“ unter Aussehen -> Chat, "
          "damit der Chat nicht um eine Zeile springt.",
      }},
     {"19 September 2026 (5)",
      "19. September 2026 - Nachtrag 4",
      {
          "Die Fokus-Ansicht hat jetzt einen eigenen Knopf unten in der "
-         "Eingabezeile, zwischen Mod-Assistent und Emotes (vier Ecken): ein "
+         "Eingabezeile, neben dem Emote-Knopf (vier Ecken): ein "
          "Klick blendet Tabs, Knöpfe und Split-Köpfe aus, noch einer holt sie "
          "zurück. Tab-Gruppen mit „Always Show Group“ bleiben dabei stehen.",
          "Mit „Nur Live-Tabs“ erreichen die Tastenkürzel zum Tab-Wechsel jetzt "
@@ -117,7 +234,7 @@ const std::array<Release, 18> RELEASES{{
     {"19 September 2026 (4)",
      "19. September 2026 - Nachtrag 3",
      {
-         "Einstellungen -> Look hat jetzt Reiter - Stil, Tabs, Chat und "
+         "Einstellungen -> Aussehen hat jetzt Reiter - Stil, Tabs, Chat und "
          "Farben - und neue Möglichkeiten. Alles ist am Anfang aus, und jeder "
          "Bereich hat einen „Standard“-Knopf, der ihn zurücksetzt.",
          "Chat: mehr Abstand zwischen Nachrichten, die Nachricht unter der "
@@ -145,7 +262,7 @@ const std::array<Release, 18> RELEASES{{
          "und lädt sie auf Wunsch herunter - ab dieser Version, in den "
          "Downloads von GitHub. Einstellungen -> About hat einen Knopf zum "
          "Suchen.",
-         "Abgleich zwischen deinen Computern: Unter Export & Import -> "
+         "Abgleich zwischen deinen Computern: Unter Sichern & Übertragen -> "
          "Abgleich einschalten, auf beiden. Jeder legt seine Einstellungen "
          "über iCloud Drive ab, und der andere fragt beim Start, ob er die "
          "neueren übernehmen soll. Der Twitch-Login bleibt auf jedem "
@@ -164,7 +281,7 @@ const std::array<Release, 18> RELEASES{{
     {"18 September 2026 (5)",
      "18. September 2026 - Nachtrag 4",
      {
-         "Der Chat liest sich leichter: Unter Einstellungen -> Look -> "
+         "Der Chat liest sich leichter: Unter Einstellungen -> Aussehen -> "
          "Lesbarkeit stellst du ein, wie deutlich sich jede zweite Nachricht "
          "abhebt - von dezent bis stark, neutral oder in einer eigenen Farbe.",
          "Auf Wunsch wechselt der Hintergrund nur, wenn jemand anderes "
@@ -194,7 +311,7 @@ const std::array<Release, 18> RELEASES{{
      {
          "Jede Art von Mod-Alarm hat ihren eigenen Ton, damit du ihn nicht mit "
          "dem Live-Ping verwechselst - fünf neue Töne sind dabei, oder eine "
-         "eigene Datei. Einstellbar im Mod-Assistenten, im Reiter der "
+         "eigene Datei. Einstellbar unter Mod-Alarme, im Reiter der "
          "jeweiligen Alarm-Art.",
          "Die automatische Sicherung läuft jeden Tag, alle 3 Tage, jede Woche "
          "oder alle 2 Wochen, und es gibt immer nur eine Sicherung, die jedes "
@@ -203,8 +320,8 @@ const std::array<Release, 18> RELEASES{{
     {"18 September 2026",
      "18. September 2026",
      {
-         "Der Mod-Assistent zeigt den Grund als leuchtende REASON-Box, in einer "
-         "eigenen, einstellbaren Farbe je Alarm-Art. Seine Einstellungen sind "
+         "Die Mod-Alarme zeigen den Grund als leuchtende REASON-Box, in einer "
+         "eigenen, einstellbaren Farbe je Alarm-Art. Ihre Einstellungen sind "
          "in Reiter aufgeteilt.",
          "Alarm-Fenster lassen sich größer ziehen und verschieben - Größe und "
          "Ort werden gemerkt.",
@@ -214,7 +331,7 @@ const std::array<Release, 18> RELEASES{{
          "Profilbilder dieser Kanäle - Bots ausgenommen. Braucht das Plugin "
          "WhoseTheMod.",
          "Die Usercard zeigt, in welchen Kanälen jemand Mod ist.",
-         "Export & Import: Dein komplettes ChattiFlexii in einen Ordner packen "
+         "Sichern & Übertragen: Dein komplettes ChattiFlexii in einen Ordner packen "
          "und auf einem anderen Gerät genau so übernehmen - auch gleich beim "
          "ersten Start. Dazu automatische Sicherungen, auf Wunsch in iCloud "
          "Drive.",
@@ -228,21 +345,15 @@ const std::array<Release, 18> RELEASES{{
     {"13 September 2026",
      "13. September 2026",
      {
-         "Ein Mod-Assistent hinter dem Schild-Knopf neben dem Emote-Knopf in "
-         "Kanälen, in denen du Mod bist. Er lernt aus den Timeouts und Banns "
-         "dort, und auf „Vorschlagen“ gestellt öffnet eine Nachricht, die "
-         "früheren Fällen ähnelt, ein Fenster mit der Aktion, die Mods "
-         "meistens gegeben haben, und dem Grund dafür - es passiert nichts, "
-         "solange du nicht auf den Knopf drückst.",
-         "Farben für die Tab-Leiste und die Tabs auf der Look-Seite - "
+         "Farben für die Tab-Leiste und die Tabs auf der Seite Aussehen - "
          "Hintergrund, ausgewählter Tab und Farbverlauf, in beiden Looks.",
          "Benenne im Farbwähler die Farben, die du immer wieder nimmst - dann "
          "bekommt mit einem Klick auf „Mods“ jeder Mod dieselbe Farbe.",
          "Ein Alarm für User, die dieselbe - oder fast dieselbe - Nachricht "
          "dreimal hintereinander schicken, mit ihren Nachrichten, den Timeouts "
          "dazwischen und einem Timeout-Knopf, der jedes Mal eine Stufe höher "
-         "geht (anfangs 30s, 1m, 5m, 10m, 30m, einstellbar). Pro Kanal im "
-         "Mod-Assistenten einzuschalten.",
+         "geht (anfangs 30s, 1m, 5m, 10m, 30m, einstellbar). Pro Kanal unter "
+         "Mod-Alarme einzuschalten.",
          "Ein Alarm für Emote-Spam - die Emotes werden über kurze Zeit "
          "zusammengezählt, sodass auch kurze Schwälle zählen: anfangs löschen, "
          "löschen, dann 30 Sekunden Timeout, genauso einstellbar.",
