@@ -117,8 +117,9 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
         if (key == inputbuttons::AUTO_MESSAGES)
         {
             return "Schaltet die Autonachrichten (Automatik → "
-                   "Autonachrichten) für diesen Kanal an und aus. Grün heißt: "
-                   "dein Account antwortet hier von selbst.";
+                   "Autonachrichten) für diesen Kanal an und aus - nur in Kanälen, "
+                   "in denen du Mod bist. Grün heißt: dein Account antwortet "
+                   "hier von selbst.";
         }
         if (key == inputbuttons::TWITCH_ACTIONS)
         {

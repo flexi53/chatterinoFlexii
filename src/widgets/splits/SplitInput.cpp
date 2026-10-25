@@ -748,12 +748,12 @@ void SplitInput::updateModAssistButton()
         twitch != nullptr &&
         !getApp()->getAccounts()->twitch.getCurrent()->isAnon();
 
-    // Autonachrichten: wherever you can write, for the account this was
-    // built for
+    // Autonachrichten: where you moderate, like the shield and the bell,
+    // for the account this was built for
     this->ui_.autoMessageButton->setChannel(
         twitch != nullptr ? twitch->getName() : QString{});
     this->ui_.autoMessageButton->setVisible(
-        canWrite && mine && getSettings()->showAutoMessagesButton);
+        moderates && mine && getSettings()->showAutoMessagesButton);
     this->ui_.twitchActionsButton->setChannel(
         twitch != nullptr ? twitch->getName() : QString{});
     this->ui_.twitchActionsButton->setVisible(
