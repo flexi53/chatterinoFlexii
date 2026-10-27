@@ -122,7 +122,7 @@ int ModLogWindow::hoursOf(const QString &range)
 
 ModLogWindow::ModLogWindow(const QString &channelLogin,
                            const QString &channelId, int hours,
-                           QWidget *parent)
+                           QWidget *parent, const QString &search)
     : ModToolWindow(QStringLiteral("modLog"), channelLogin,
                     QStringLiteral("Mod-Log"), QSize(560, 600), parent)
     , channelId_(channelId)
@@ -146,6 +146,7 @@ ModLogWindow::ModLogWindow(const QString &channelLogin,
     this->search_ = new QLineEdit;
     this->search_->setPlaceholderText(QStringLiteral("Suchen …"));
     this->search_->setClearButtonEnabled(true);
+    this->search_->setText(search);
     rangeRow->addWidget(this->search_, 1);
     box->addLayout(rangeRow);
 

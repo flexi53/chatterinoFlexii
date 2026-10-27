@@ -445,6 +445,7 @@ CommandController::CommandController(const Paths &paths)
     this->registerCommand("/unbanrequests", &commands::unbanRequests);
     this->registerCommand("/verdacht", &commands::suspicion);
     this->registerCommand("/modlogs", &commands::modLogs);
+    this->registerCommand("/stats", &commands::modStats);
     this->registerCommand("/leadmod", &commands::leadMod);
     this->registerCommand("/unleadmod", &commands::unleadMod);
     this->registerCommand("/editor", &commands::editor);

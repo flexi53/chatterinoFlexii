@@ -16,6 +16,7 @@
 #include "widgets/dialogs/AdsWindow.hpp"
 #include "widgets/dialogs/CrossBanWindow.hpp"
 #include "widgets/dialogs/ModLogWindow.hpp"
+#include "widgets/dialogs/ModStatsWindow.hpp"
 #include "widgets/dialogs/StreamManageWindow.hpp"
 #include "widgets/dialogs/SuspicionWindow.hpp"
 #include "widgets/dialogs/UnbanRequestsWindow.hpp"
@@ -300,6 +301,31 @@ QString modLogs(const CommandContext &ctx)
     auto *window =
         new ModLogWindow(ctx.twitchChannel->getName(),
                          ctx.twitchChannel->roomId(), hours, mainWindow());
+    window->showNear(mainWindow());
+    return "";
+}
+
+QString modStats(const CommandContext &ctx)
+{
+    if (!usable(ctx, true) || !hasTvLogin(ctx))
+    {
+        return "";
+    }
+    int hours = 24 * 7;
+    if (ctx.words.size() > 1)
+    {
+        hours = ModLogWindow::hoursOf(ctx.words.value(1));
+        if (hours <= 0)
+        {
+            ctx.channel->addSystemMessage(QStringLiteral(
+                "Benutzung: /stats [Zeitraum], etwa /stats 24h oder "
+                "/stats 30d"));
+            return "";
+        }
+    }
+    auto *window =
+        new ModStatsWindow(ctx.twitchChannel->getName(),
+                           ctx.twitchChannel->roomId(), hours, mainWindow());
     window->showNear(mainWindow());
     return "";
 }

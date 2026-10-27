@@ -35,7 +35,16 @@ struct Release {
 
 /// Newest first. Add to the top when something lands that is worth telling
 /// the user about; everything above what they last saw is shown at once.
-const std::array<Release, 22> RELEASES{{
+const std::array<Release, 23> RELEASES{{
+    {"27 October 2026",
+     "27. Oktober 2026",
+     {
+         "Mod-Statistik: /stats zeigt, wie viele Bans, Timeouts und "
+         "gelöschte Nachrichten jeder Mod in diesem Kanal hatte - über einen "
+         "Tag, eine Woche oder einen Monat, nach jeder Spalte sortierbar. "
+         "Ein Doppelklick öffnet das Mod-Log dieser Person. Geht nur, wo du "
+         "Mod bist.",
+     }},
     {"25 October 2026",
      "20. bis 25. Oktober 2026",
      {

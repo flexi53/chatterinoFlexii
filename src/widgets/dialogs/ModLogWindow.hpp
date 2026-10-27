@@ -23,9 +23,10 @@ namespace chatterino {
 class ModLogWindow : public ModToolWindow
 {
 public:
-    /// @a hours is how far back it starts looking
+    /// @a hours is how far back it starts looking, @a search what it starts
+    /// searched for
     ModLogWindow(const QString &channelLogin, const QString &channelId,
-                 int hours, QWidget *parent);
+                 int hours, QWidget *parent, const QString &search = {});
 
     /// "24h", "7d", "30m" or a number of hours; 0 for what it cannot read
     static int hoursOf(const QString &range);

@@ -651,6 +651,7 @@ void SplitHeader::initializeLayout()
             for (const auto &[text, command] :
                  {std::pair{"Entbannungsanträge …", "/unbanrequests"},
                   std::pair{"Mod-Log …", "/modlogs"},
+                  std::pair{"Mod-Statistik …", "/stats"},
                   std::pair{"Titel und Kategorie …", "/streaminfo"},
                   std::pair{"Werbung …", "/ads"}})
             {
@@ -1088,6 +1089,7 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             for (const auto &[text, command] :
                  {std::pair{"Entbannungsanträge …", "/unbanrequests"},
                   std::pair{"Mod-Log …", "/modlogs"},
+                  std::pair{"Mod-Statistik …", "/stats"},
                   std::pair{"Titel und Kategorie …", "/streaminfo"},
                   std::pair{"Werbung …", "/ads"}})
             {

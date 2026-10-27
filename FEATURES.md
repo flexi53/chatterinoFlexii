@@ -581,6 +581,11 @@ account, kept in the keychain only.
     moderators did over an hour, a day, a week or a month, counted by kind
     and by moderator, narrowed by kind and searched, copied or saved as
     text or JSON
+  - `/stats [range]` - or the split's menu - the **mod statistics**: one
+    row per moderator with their bans, timeouts, deleted messages, lifted
+    ones and the rest over a day, a week or a month, sorted by any column;
+    a double click opens the mod log searched for that moderator. Only
+    where you moderate
   - `/namehistory <user>` and a line **Früher:** on the user card - the
     names an account went by, from logs.zonian.dev
   - `/raidsend` lets the raid set up go now; `/leadmod`, `/unleadmod`,
