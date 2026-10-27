@@ -394,6 +394,25 @@ ModAssistantPage::ModAssistantPage(Part part)
         "Ein Timeout oder Bann aus dem Alarm-Fenster bekommt einen Grund "
         "mit, den die Person sieht - etwa „Bitte nicht spammen“. Welcher, "
         "stellst du im Reiter der jeweiligen Alarm-Art ein."));
+    {
+        // ChattiFlexii: reasons to pick from in the alert window
+        auto *templates =
+            new QPlainTextEdit(getSettings()->modAlertReasonTemplates);
+        templates->setPlaceholderText("Bitte nicht spammen");
+        templates->setToolTip(
+            "Eine Vorlage pro Zeile. Im Alarm-Fenster stehen sie hinter "
+            "„Vorlagen“ neben dem Grund - ein Klick setzt sie als Grund ein.");
+        templates->setFixedHeight(templates->fontMetrics().lineSpacing() * 8 +
+                                  12);
+        QObject::connect(templates, &QPlainTextEdit::textChanged, this,
+                         [templates] {
+                             getSettings()->modAlertReasonTemplates =
+                                 templates->toPlainText();
+                         });
+        auto *form = new QFormLayout;
+        form->addRow("Vorlagen für den Grund", templates);
+        general->addLayout(form);
+    }
     general->addWidget(this->createCheckBox(
         "Immer im Vordergrund, auch über anderen Programmen",
         getSettings()->modAlertAlwaysOnTop,

@@ -55,6 +55,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPainter>
 #include <QPropertyAnimation>
 #include <QPainterPath>
@@ -68,6 +69,22 @@
 namespace {
 
 using namespace chatterino;
+
+/// The reasons kept under Mod-Alarme → Allgemein, one per line
+QStringList reasonTemplates()
+{
+    QStringList result;
+    for (const auto &line :
+         getSettings()->modAlertReasonTemplates.getValue().split('\n'))
+    {
+        const auto reason = line.trimmed();
+        if (!reason.isEmpty())
+        {
+            result.append(reason);
+        }
+    }
+    return result;
+}
 
 /// How many of the chatter's lines - messages and timeouts - the window shows
 constexpr size_t SHOWN_MESSAGES = 12;
@@ -551,6 +568,29 @@ ModAlertPopup::ModAlertPopup(QString channel, QString login, QWidget *parent)
         QObject::connect(this->reasonEdit_, &QLineEdit::textEdited, this,
                          [this] {
                              this->reasonEdited_ = true;
+                         });
+
+        // The reasons kept as templates, one click away instead of typed
+        auto *templates = new QPushButton(QStringLiteral("Vorlagen ▾"));
+        templates->setCursor(Qt::PointingHandCursor);
+        templates->setStyleSheet(this->quietButtonStyle());
+        templates->setToolTip(QStringLiteral(
+            "Einen fertigen Grund einsetzen - die Liste steht unter "
+            "Einstellungen → Mod-Alarme → Allgemein."));
+        templates->setVisible(!reasonTemplates().isEmpty());
+        row->addWidget(templates);
+        QObject::connect(templates, &QPushButton::clicked, this,
+                         [this, templates] {
+                             QMenu menu(this);
+                             for (const auto &reason : reasonTemplates())
+                             {
+                                 menu.addAction(reason, this, [this, reason] {
+                                     this->reasonEdit_->setText(reason);
+                                     this->reasonEdited_ = true;
+                                 });
+                             }
+                             menu.exec(templates->mapToGlobal(
+                                 QPoint(0, templates->height())));
                          });
     }
     this->reasonRow_->setVisible(getSettings()->modAlertSendReason);

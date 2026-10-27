@@ -397,6 +397,11 @@ repeated", "Emote spam", or what the assistant found - in a colour of its own
 for each kind of alert, which the running bar takes too. The colours can be
 changed; whatever is picked is made bright, so the reason always stands out.
 
+A timeout or ban from the window sends a reason along that the person sees -
+"Bitte nicht spammen" for repeats, set per kind of alert, changeable in the
+field above the buttons. **Vorlagen** beside that field offers ready reasons
+to pick with one click; the list, one per line, is under General.
+
 Settings -> Mod-Alarme is split into tabs: **General** for what all alert
 windows share, then one each for **repeated messages**, **emote spam** and
 **words** with everything about that alert - its channels, detection, steps,

@@ -44,6 +44,9 @@ const std::array<Release, 23> RELEASES{{
          "Tag, eine Woche oder einen Monat, nach jeder Spalte sortierbar. "
          "Ein Doppelklick öffnet das Mod-Log dieser Person. Geht nur, wo du "
          "Mod bist.",
+         "Mod-Alarme: Neben dem Grund stehen jetzt Vorlagen wie „Bitte "
+         "nicht spammen“ oder „Bitte bleib respektvoll“ zum Anklicken. Die "
+         "Liste änderst du unter Mod-Alarme → Allgemein.",
      }},
     {"25 October 2026",
      "20. bis 25. Oktober 2026",

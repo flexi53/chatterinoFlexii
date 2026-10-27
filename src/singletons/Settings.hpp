@@ -591,6 +591,17 @@ public:
     QStringSetting modAlertReasonSuggestion = {
         "/moderation/alerts/reasonSuggestion",
         "Bitte halte dich an die Chatregeln"};
+    /// Reasons to pick from in an alert window instead of typing one, one
+    /// per line
+    QStringSetting modAlertReasonTemplates = {
+        "/moderation/alerts/reasonTemplates",
+        "Bitte nicht spammen\n"
+        "Bitte keinen Emote-Spam\n"
+        "Bitte achte auf deine Wortwahl\n"
+        "Bitte bleib respektvoll\n"
+        "Keine Werbung und keine Links\n"
+        "Bitte keine Spoiler\n"
+        "Bitte halte dich an die Chatregeln"};
     /// The size alert windows open with, as the moderator last dragged one
     /// to. 0 leaves that side to the window.
     IntSetting modAlertWidth = {"/moderation/alerts/width", 0};
