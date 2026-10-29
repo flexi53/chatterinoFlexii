@@ -8,6 +8,7 @@
 
 #include <pajlada/signals/signal.hpp>
 #include <pajlada/signals/signalholder.hpp>
+#include <QDateTime>
 #include <QSet>
 #include <QString>
 
@@ -22,8 +23,8 @@ class TwitchChannel;
 /// ChattiFlexii: what AutoMod holds back in a channel you moderate, one
 /// message at a time - who wrote it, why it was held and their last
 /// messages in the chat - with Erlauben, Ablehnen, Ablehnen and a timeout,
-/// or Ablehnen and a ban. Each runs out after a few minutes, as on
-/// Twitch, so the banner goes away by itself. A filter in its header narrows which it shows;
+/// or Ablehnen and a ban. The card goes away by itself after 30
+/// seconds and comes back with the next message held back. A filter in its header narrows which it shows;
 /// the keys for each button are in their tooltips.
 class AutoModBannerWidget : public SplitBanner
 {
@@ -44,8 +45,8 @@ protected:
     void showEvent(QShowEvent *event) override;
     void hideEvent(QHideEvent *event) override;
     void scaleChangedEvent(float newScale) override;
-    /// Lets held messages run out after a while, with the bar under the
-    /// card showing how long the one shown has left
+    /// Puts the card away after its 30 seconds, with the bar under it
+    /// running out, and lets held messages run out after a few minutes
     void tickCountdown() override;
 
 private:
@@ -71,6 +72,12 @@ private:
     QString note_;
     bool noteIsError_ = false;
     QSet<QString> skipped_;
+    /// The message on the card and since when, for its 30 seconds
+    QString shownId_;
+    QDateTime shownSince_;
+    /// The latest held back message the banner knew of - a newer one
+    /// brings it back after it went away
+    QString newestSeen_;
 
     pajlada::Signals::SignalHolder signalHolder_;
     pajlada::Signals::SignalHolder connections_;

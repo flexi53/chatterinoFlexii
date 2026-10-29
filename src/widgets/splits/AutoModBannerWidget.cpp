@@ -36,6 +36,9 @@ constexpr size_t CONTEXT_SCAN = 500;
 /// How long a held message waits for a decision before it goes - Twitch
 /// lets them run out after about this long, and does not always say so
 constexpr qint64 EXPIRE_SECONDS = 5 * 60;
+/// How long the banner stays up for one message before it goes away by
+/// itself, like the others - the message still waits in the chat
+constexpr qint64 SHOW_SECONDS = 30;
 
 const QKeySequence ALLOW_KEY(u"Ctrl+Alt+A"_s);
 const QKeySequence DENY_KEY(u"Ctrl+Alt+D"_s);
@@ -205,6 +208,9 @@ void AutoModBannerWidget::setChannel(TwitchChannel *channel)
     this->channel_ = channel;
     this->skipped_.clear();
     this->note_.clear();
+    this->shownId_.clear();
+    this->newestSeen_.clear();
+    this->setDismissed(false);
 
     if (channel != nullptr)
     {
@@ -256,6 +262,24 @@ void AutoModBannerWidget::refresh()
         this->setTimeShare(-1);
         this->hide();
         return;
+    }
+    // Put away after its time; a message held back after that opens it again
+    const auto &newest = this->channel_->heldMessages().back().id;
+    if (newest != this->newestSeen_)
+    {
+        this->newestSeen_ = newest;
+        this->setDismissed(false);
+    }
+    if (this->isDismissed())
+    {
+        this->stopCountdown();
+        this->hide();
+        return;
+    }
+    if (id != this->shownId_)
+    {
+        this->shownId_ = id;
+        this->shownSince_ = QDateTime::currentDateTime();
     }
     const auto &all = this->channel_->heldMessages();
     const auto it = std::ranges::find(all, id, &TwitchChannel::HeldMessage::id);
@@ -342,8 +366,16 @@ void AutoModBannerWidget::tickCountdown()
         this->setTimeShare(-1);
         return;
     }
-    const auto left = EXPIRE_SECONDS - it->heldAt.secsTo(now);
-    this->setTimeShare(double(left) / double(EXPIRE_SECONDS));
+    const auto left = SHOW_SECONDS - this->shownSince_.secsTo(now);
+    if (left <= 0)
+    {
+        this->setDismissed(true);
+        this->stopCountdown();
+        this->setTimeShare(-1);
+        this->hide();
+        return;
+    }
+    this->setTimeShare(double(left) / double(SHOW_SECONDS));
 }
 
 void AutoModBannerWidget::decide(bool allow, int punish)
