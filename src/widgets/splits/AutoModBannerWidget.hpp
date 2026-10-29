@@ -22,7 +22,8 @@ class TwitchChannel;
 /// ChattiFlexii: what AutoMod holds back in a channel you moderate, one
 /// message at a time - who wrote it, why it was held and their last
 /// messages in the chat - with Erlauben, Ablehnen, Ablehnen and a timeout,
-/// or Ablehnen and a ban. A filter in its header narrows which it shows;
+/// or Ablehnen and a ban. Each runs out after a few minutes, as on
+/// Twitch, so the banner goes away by itself. A filter in its header narrows which it shows;
 /// the keys for each button are in their tooltips.
 class AutoModBannerWidget : public SplitBanner
 {
@@ -43,6 +44,9 @@ protected:
     void showEvent(QShowEvent *event) override;
     void hideEvent(QHideEvent *event) override;
     void scaleChangedEvent(float newScale) override;
+    /// Lets held messages run out after a while, with the bar under the
+    /// card showing how long the one shown has left
+    void tickCountdown() override;
 
 private:
     void refresh();

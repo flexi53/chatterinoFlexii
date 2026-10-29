@@ -33,6 +33,9 @@ constexpr int TIMEOUT_SECONDS = 600;
 /// How many of the person's own messages stand under theirs
 constexpr int CONTEXT_LINES = 3;
 constexpr size_t CONTEXT_SCAN = 500;
+/// How long a held message waits for a decision before it goes - Twitch
+/// lets them run out after about this long, and does not always say so
+constexpr qint64 EXPIRE_SECONDS = 5 * 60;
 
 const QKeySequence ALLOW_KEY(u"Ctrl+Alt+A"_s);
 const QKeySequence DENY_KEY(u"Ctrl+Alt+D"_s);
@@ -249,6 +252,8 @@ void AutoModBannerWidget::refresh()
     if (id.isEmpty() || !getSettings()->showAutoModBanner ||
         !this->channel_->hasModRights())
     {
+        this->stopCountdown();
+        this->setTimeShare(-1);
         this->hide();
         return;
     }
@@ -304,6 +309,41 @@ void AutoModBannerWidget::refresh()
     this->skipButton_->setVisible(waiting > 1);
 
     this->show();
+    this->startCountdown();
+}
+
+void AutoModBannerWidget::tickCountdown()
+{
+    if (this->channel_ == nullptr)
+    {
+        return;
+    }
+    const auto now = QDateTime::currentDateTime();
+    QStringList expired;
+    for (const auto &held : this->channel_->heldMessages())
+    {
+        if (held.heldAt.secsTo(now) >= EXPIRE_SECONDS)
+        {
+            expired.push_back(held.id);
+        }
+    }
+    // Removing one refreshes the banner, which shows the next or hides it
+    for (const auto &id : expired)
+    {
+        this->skipped_.remove(id);
+        this->channel_->removeHeldMessage(id);
+    }
+
+    const auto id = this->current();
+    const auto &all = this->channel_->heldMessages();
+    const auto it = std::ranges::find(all, id, &TwitchChannel::HeldMessage::id);
+    if (it == all.end())
+    {
+        this->setTimeShare(-1);
+        return;
+    }
+    const auto left = EXPIRE_SECONDS - it->heldAt.secsTo(now);
+    this->setTimeShare(double(left) / double(EXPIRE_SECONDS));
 }
 
 void AutoModBannerWidget::decide(bool allow, int punish)

@@ -764,7 +764,8 @@ void LookPage::buildSplitsTab(GeneralPageView &layout)
         ->setTooltip("Zeigt Mods, was AutoMod zurückhält - eine Nachricht nach "
                      "der anderen, mit dem Grund und den letzten Nachrichten "
                      "der Person -, zum Erlauben, Ablehnen, oder Ablehnen mit "
-                     "Timeout oder Bann. Welche, stellst du im Banner unter "
+                     "Timeout oder Bann. Nach etwa 5 Minuten läuft jede ab, wie "
+                     "bei Twitch. Welche, stellst du im Banner unter "
                      "„Filter“ ein; die Tasten stehen an den Knöpfen.")
         ->addKeywords({"automod", "zurückgehalten", "banner"})
         ->addTo(layout);
