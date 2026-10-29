@@ -1626,6 +1626,16 @@ void modActions(const QString &channelId, const QString &cursor,
                         break;
                     }
                 }
+                // Your own entries Twitch writes as "You ..." - no name in them
+                if (action.moderator.isEmpty() &&
+                    (action.text.startsWith("You ", Qt::CaseInsensitive) ||
+                     action.text.startsWith("Du ", Qt::CaseInsensitive)))
+                {
+                    if (const auto me = currentLogin())
+                    {
+                        action.moderator = me->login;
+                    }
+                }
                 if (action.moderator.isEmpty())
                 {
                     const auto user = node.value("user").toObject();

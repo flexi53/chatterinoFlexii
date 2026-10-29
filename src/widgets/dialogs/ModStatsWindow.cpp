@@ -211,6 +211,8 @@ void ModStatsWindow::refresh()
     struct Row {
         QString name;
         std::array<int, ColumnCount> counts{};
+        /// For the entries without a name: what a few of them say
+        QStringList examples;
     };
     // Keyed in lower case so "Name" and "name" count once; the name shown
     // is the first spelling met
@@ -227,6 +229,11 @@ void ModStatsWindow::refresh()
         }
         row.counts[columnOf(action.kind)]++;
         row.counts[Total]++;
+        if (action.moderator.isEmpty() && row.examples.size() < 12 &&
+            !row.examples.contains(action.text))
+        {
+            row.examples.push_back(action.text);
+        }
     }
 
     this->table_->setSortingEnabled(false);
@@ -235,6 +242,12 @@ void ModStatsWindow::refresh()
     {
         auto *item = new QTreeWidgetItem;
         item->setText(Name, row.name);
+        if (!row.examples.isEmpty())
+        {
+            item->setToolTip(Name, QStringLiteral("Twitch nennt hier keinen "
+                                                  "Mod. Zum Beispiel:\n") +
+                                       row.examples.join('\n'));
+        }
         for (int column = Total; column < ColumnCount; ++column)
         {
             // As a number, so the column sorts by it
