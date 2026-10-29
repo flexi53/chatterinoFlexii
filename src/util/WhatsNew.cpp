@@ -53,6 +53,9 @@ const std::array<Release, 23> RELEASES{{
          "Anleitung zu jedem Badge, und braucht keinen Schlüssel mehr. "
          "Verbindest du unter Einstellungen → HallOfBadges dein Konto, "
          "zeigt er auch, was dir fehlt, dein Level und deine XP.",
+         "Für Mods: Ein Banner sagt, wenn im Kanal gerade Werbung startet. "
+         "Er und der AutoMod-Banner verschwinden nach 30 Sekunden von "
+         "selbst, wie die anderen.",
      }},
     {"25 October 2026",
      "20. bis 25. Oktober 2026",

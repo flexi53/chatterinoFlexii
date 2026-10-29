@@ -350,6 +350,8 @@ public:
     /// ChattiFlexii, Aussehen -> Splits: the banner for a raid the channel
     /// is setting up
     BoolSetting showRaidBanner = {"/appearance/banners/showRaid", true};
+    /// ChattiFlexii: the banner for moderators while ads run in the channel
+    BoolSetting showAdBanner = {"/appearance/banners/showAds", true};
     /// ChattiFlexii: the messages AutoMod holds back, one at a time with
     /// the person's last messages, for moderators to decide on - and which
     /// of them: 0 all, 1 only blocked terms, 2 only AutoMod's own; and from

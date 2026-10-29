@@ -92,6 +92,12 @@ public:
         pajlada::Signals::Signal<const QString &, const PubSubRaid &> changed;
     } raid;
 
+    struct {
+        /// ChattiFlexii: an ad break began in the channel. The argument is
+        /// the channel's id; Twitch says nothing of how long it runs.
+        pajlada::Signals::Signal<const QString &> started;
+    } ads;
+
     /**
      * Listen to incoming channel point redemptions in the given channel.
      * This topic is relevant for everyone.
@@ -141,6 +147,14 @@ public:
      * PubSub topic: raid.{channelID}
      */
     void listenToRaid(const QString &channelID);
+
+    /**
+     * ChattiFlexii: listen to the ad breaks of the given channel - Twitch
+     * tells every viewer's player when one begins.
+     *
+     * PubSub topic: ads.{channelID}
+     */
+    void listenToAds(const QString &channelID);
 
     struct {
         std::atomic<uint32_t> messagesReceived{0};

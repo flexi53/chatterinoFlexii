@@ -1142,6 +1142,8 @@ set(SOURCE_FILES
         widgets/splits/AutoModBannerWidget.hpp
         widgets/splits/RaidBannerWidget.cpp
         widgets/splits/RaidBannerWidget.hpp
+        widgets/splits/AdBannerWidget.cpp
+        widgets/splits/AdBannerWidget.hpp
         widgets/splits/SendWaitBar.cpp
         widgets/splits/SendWaitBar.hpp
         widgets/splits/Split.cpp

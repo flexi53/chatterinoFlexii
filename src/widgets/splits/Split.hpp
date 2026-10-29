@@ -29,6 +29,7 @@ class VoteBannerWidget;
 class HypeTrainBannerWidget;
 class RaidBannerWidget;
 class AutoModBannerWidget;
+class AdBannerWidget;
 class SelectChannelDialog;
 class OverlayWindow;
 
@@ -196,6 +197,7 @@ private:
     HypeTrainBannerWidget *const hypeBanner_;
     RaidBannerWidget *const raidBanner_;
     AutoModBannerWidget *const autoModBanner_;
+    AdBannerWidget *const adBanner_;
     ChannelView *const view_;
     SplitInput *const input_;
     SplitOverlay *const overlay_;

@@ -1646,6 +1646,7 @@ void TwitchChannel::refreshPubSub()
     getApp()->getTwitchPubSub()->listenToPredictions(roomId);
     getApp()->getTwitchPubSub()->listenToHypeTrain(roomId);
     getApp()->getTwitchPubSub()->listenToRaid(roomId);
+    getApp()->getTwitchPubSub()->listenToAds(roomId);
 
     if (currentAccount->isAnon())
     {
@@ -2933,6 +2934,17 @@ void TwitchChannel::removeHeldMessage(const QString &id)
     {
         this->heldMessagesChanged.invoke();
     }
+}
+
+QDateTime TwitchChannel::adBreakStartedAt() const
+{
+    return this->adBreakStartedAt_;
+}
+
+void TwitchChannel::takeAdBreak()
+{
+    this->adBreakStartedAt_ = QDateTime::currentDateTime();
+    this->adBreakStarted.invoke();
 }
 
 void TwitchChannel::takeRaid(const PubSubRaid &raid)

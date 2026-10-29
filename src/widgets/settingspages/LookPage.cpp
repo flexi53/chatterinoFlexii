@@ -760,6 +760,12 @@ void LookPage::buildSplitsTab(GeneralPageView &layout)
                      "„Jetzt“ und „Abbrechen“.")
         ->addKeywords({"raid", "banner"})
         ->addTo(layout);
+    SettingWidget::checkbox("Werbung zeigen", s.showAdBanner)
+        ->setTooltip("Zeigt Mods, wenn im Kanal gerade Werbung startet - "
+                     "die Zuschauer sehen dann gerade Werbung. Nach 30 "
+                     "Sekunden verschwindet der Banner von selbst.")
+        ->addKeywords({"werbung", "ads", "werbepause", "banner"})
+        ->addTo(layout);
     SettingWidget::checkbox("AutoMod zeigen", s.showAutoModBanner)
         ->setTooltip("Zeigt Mods, was AutoMod zurückhält - eine Nachricht nach "
                      "der anderen, mit dem Grund und den letzten Nachrichten "
@@ -797,6 +803,8 @@ void LookPage::buildSplitsTab(GeneralPageView &layout)
                               s.showRaidBanner.getDefaultValue());
                           s.showAutoModBanner.setValue(
                               s.showAutoModBanner.getDefaultValue());
+                          s.showAdBanner.setValue(
+                              s.showAdBanner.getDefaultValue());
                           s.bannerBorder.setValue(
                               s.bannerBorder.getDefaultValue());
                           s.bannerBorderColor.setValue(

@@ -264,6 +264,19 @@ void PubSubClient::handleMessageResponse(const PubSubMessageMessage &message)
         return;
     }
 
+    if (message.topic.startsWith("ads."))
+    {
+        // {"type":"midroll_request","data":{"commercial_id":...}} as a
+        // break begins
+        if (message.messageObject.value("type").toString() ==
+            "midroll_request")
+        {
+            this->manager_.ads.started.invoke(message.topic.sliced(
+                static_cast<qsizetype>(sizeof("ads.") - 1)));
+        }
+        return;
+    }
+
     if (!message.topic.startsWith("community-points-channel-v1."))
     {
         return;

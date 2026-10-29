@@ -491,6 +491,12 @@ public:
     /// Fires whenever that raid changes
     pajlada::Signals::NoArgSignal raidChanged;
 
+    /// ChattiFlexii: when the ads topic last said a break began - invalid
+    /// before the first
+    QDateTime adBreakStartedAt() const;
+    void takeAdBreak();
+    pajlada::Signals::NoArgSignal adBreakStarted;
+
     /// ChattiFlexii: a message AutoMod is holding back for a moderator to
     /// decide on, as the AutoMod banner shows it
     struct HeldMessage {
@@ -730,6 +736,7 @@ private:
     std::optional<PubSubPrediction> prediction_;
     std::optional<PubSubHypeTrain> hypeTrain_;
     std::optional<PubSubRaid> raid_;
+    QDateTime adBreakStartedAt_;
     std::vector<HeldMessage> heldMessages_;
     QString ownSubSet_;
     QString ownSubVersion_;

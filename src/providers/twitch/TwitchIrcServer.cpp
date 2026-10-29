@@ -372,6 +372,22 @@ void TwitchIrcServer::initialize()
                 }
             });
         });
+
+    this->signalHolder.managedConnect(
+        getApp()->getTwitchPubSub()->ads.started,
+        [this](const QString &channelId) {
+            auto chan = this->getChannelOrEmptyByID(channelId);
+            postToThread([chan] {
+                if (isAppAboutToQuit())
+                {
+                    return;
+                }
+                if (auto *channel = dynamic_cast<TwitchChannel *>(chan.get()))
+                {
+                    channel->takeAdBreak();
+                }
+            });
+        });
 }
 
 void TwitchIrcServer::aboutToQuit()
