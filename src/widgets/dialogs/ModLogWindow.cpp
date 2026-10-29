@@ -7,6 +7,9 @@
 #include "util/Clipboard.hpp"
 
 #include <QAbstractButton>
+#include <QHeaderView>
+#include <QSplitter>
+#include <QTreeWidget>
 #include <QButtonGroup>
 #include <QDir>
 #include <QFile>
@@ -24,6 +27,8 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QVBoxLayout>
+
+#include <array>
 
 namespace chatterino {
 
@@ -52,13 +57,69 @@ const std::vector<Kind> &kinds()
 {
     static const std::vector<Kind> all{
         {"Alle", {}},
-        {"Bans", {"ban", "unban"}},
-        {"Timeouts", {"timeout", "untimeout"}},
+        {"Bans", {"ban"}},
+        {"Timeouts", {"timeout"}},
         {"Gelöscht", {"delete"}},
+        {"Aufgehoben", {"unban", "untimeout"}},
         {"Sonstiges", {"other"}},
     };
     return all;
 }
+
+enum Column {
+    Name,
+    Total,
+    Bans,
+    Timeouts,
+    Deleted,
+    Lifted,
+    Other,
+    ColumnCount,
+};
+
+const char *const HEADERS[ColumnCount] = {
+    "Mod", "Gesamt", "Bans", "Timeouts", "Gelöscht", "Aufgehoben", "Sonstiges",
+};
+
+Column columnOf(const QString &kind)
+{
+    if (kind == "ban")
+    {
+        return Bans;
+    }
+    if (kind == "timeout")
+    {
+        return Timeouts;
+    }
+    if (kind == "delete")
+    {
+        return Deleted;
+    }
+    if (kind == "unban" || kind == "untimeout")
+    {
+        return Lifted;
+    }
+    return Other;
+}
+
+/// Which of the kind buttons a column of the table stands for - they are in
+/// the same order, after "Alle"
+int kindOfColumn(int column)
+{
+    return column <= Total ? 0 : column - Total;
+}
+
+/// Who a row of the table is for: the moderator in lower case, so "Name"
+/// and "name" count once
+QString moderatorKey(const modgql::ModAction &action)
+{
+    return action.moderator.toLower();
+}
+
+const QString UNKNOWN = QStringLiteral("(unbekannt)");
+
+/// Kept in the table's rows, as the name shown may be spelled otherwise
+constexpr int KEY_ROLE = Qt::UserRole + 1;
 
 QString kindName(const QString &kind)
 {
@@ -124,7 +185,7 @@ ModLogWindow::ModLogWindow(const QString &channelLogin,
                            const QString &channelId, int hours,
                            QWidget *parent, const QString &search)
     : ModToolWindow(QStringLiteral("modLog"), channelLogin,
-                    QStringLiteral("Mod-Log"), QSize(560, 600), parent)
+                    QStringLiteral("Mod-Log"), QSize(620, 700), parent)
     , channelId_(channelId)
     , hours_(std::clamp(hours, 1, 24 * 30))
 {
@@ -165,20 +226,63 @@ ModLogWindow::ModLogWindow(const QString &channelLogin,
     kindRow->addStretch(1);
     box->addLayout(kindRow);
 
+    this->table_ = new QTreeWidget;
+    this->table_->setColumnCount(ColumnCount);
+    QStringList headers;
+    for (const auto *header : HEADERS)
+    {
+        headers.push_back(QString::fromUtf8(header));
+    }
+    this->table_->setHeaderLabels(headers);
+    this->table_->setRootIsDecorated(false);
+    this->table_->setSortingEnabled(true);
+    this->table_->sortByColumn(Total, Qt::DescendingOrder);
+    this->table_->header()->setStretchLastSection(false);
+    this->table_->header()->setSectionResizeMode(Name, QHeaderView::Stretch);
+    for (int column = Total; column < ColumnCount; ++column)
+    {
+        this->table_->header()->setSectionResizeMode(
+            column, QHeaderView::ResizeToContents);
+    }
+    this->table_->setToolTip(QStringLiteral(
+        "Klick auf einen Mod zeigt unten nur seine Aktionen, Klick auf eine "
+        "Zahl nur diese Art"));
+
+    auto *lower = new QWidget;
+    auto *lowerBox = new QVBoxLayout(lower);
+    lowerBox->setContentsMargins(0, 0, 0, 0);
+    auto *summaryRow = new QHBoxLayout;
     this->summary_ = this->mutedLabel();
     this->summary_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    box->addWidget(this->summary_);
-
+    summaryRow->addWidget(this->summary_, 1);
+    this->allModerators_ = this->quietButton(QStringLiteral("Alle Mods"));
+    this->allModerators_->setToolTip(
+        QStringLiteral("Wieder die Aktionen aller Mods zeigen"));
+    this->allModerators_->hide();
+    summaryRow->addWidget(this->allModerators_);
+    lowerBox->addLayout(summaryRow);
     this->list_ = new QListWidget;
     this->list_->setWordWrap(true);
-    box->addWidget(this->list_, 1);
+    lowerBox->addWidget(this->list_, 1);
+
+    // The table above the list, the line between them to be moved
+    auto *splitter = new QSplitter(Qt::Vertical);
+    splitter->setChildrenCollapsible(false);
+    splitter->addWidget(this->table_);
+    splitter->addWidget(lower);
+    splitter->setStretchFactor(0, 1);
+    splitter->setStretchFactor(1, 2);
+    box->addWidget(splitter, 1);
 
     auto *bottom = new QHBoxLayout;
     bottom->addStretch(1);
+    auto *copyTable = this->quietButton(QStringLiteral("Tabelle kopieren"));
+    copyTable->setToolTip(QStringLiteral("Die Zahlen je Mod als Text"));
     auto *copy = this->quietButton(QStringLiteral("Kopieren"));
-    copy->setToolTip(QStringLiteral("Was gerade gezeigt wird, als Text"));
+    copy->setToolTip(QStringLiteral("Was unten gerade gezeigt wird, als Text"));
     auto *save = this->quietButton(QStringLiteral("Speichern …"));
     save->setToolTip(QStringLiteral("Als Text oder JSON"));
+    bottom->addWidget(copyTable);
     bottom->addWidget(copy);
     bottom->addWidget(save);
     box->addLayout(bottom);
@@ -194,6 +298,24 @@ ModLogWindow::ModLogWindow(const QString &channelLogin,
     QObject::connect(this->search_, &QLineEdit::textChanged, this, [this] {
         this->refresh();
     });
+    QObject::connect(this->table_, &QTreeWidget::itemClicked, this,
+                     [this](QTreeWidgetItem *item, int column) {
+                         this->moderator_ =
+                             item->data(Name, KEY_ROLE).toString();
+                         this->kind_->button(kindOfColumn(column))
+                             ->setChecked(true);
+                         this->refresh();
+                     });
+    QObject::connect(this->allModerators_, &QPushButton::clicked, this,
+                     [this] {
+                         this->moderator_.clear();
+                         this->table_->clearSelection();
+                         this->refresh();
+                     });
+    QObject::connect(copyTable, &QPushButton::clicked, this, [this] {
+        crossPlatformCopy(this->tableAsText());
+        this->say(QStringLiteral("Tabelle kopiert."));
+    });
     QObject::connect(copy, &QPushButton::clicked, this, [this] {
         crossPlatformCopy(this->asText());
         this->say(QStringLiteral("Kopiert."));
@@ -208,6 +330,7 @@ ModLogWindow::ModLogWindow(const QString &channelLogin,
 void ModLogWindow::load()
 {
     this->actions_.clear();
+    this->rebuildTable();
     this->refresh();
     this->say(QStringLiteral("Lädt …"));
     this->loadPage({}, ++this->generation_, 0);
@@ -236,6 +359,7 @@ void ModLogWindow::loadPage(const QString &cursor, int generation, int page)
                 }
                 self->actions_.push_back(std::move(action));
             }
+            self->rebuildTable();
             self->refresh();
             if (!reachedEnd && !next.isEmpty() && page + 1 < MAX_PAGES)
             {
@@ -244,7 +368,13 @@ void ModLogWindow::loadPage(const QString &cursor, int generation, int page)
                 self->loadPage(next, generation, page + 1);
                 return;
             }
-            self->say(QStringLiteral("%1 Aktionen.").arg(self->actions_.size()));
+            self->say(
+                QStringLiteral("%1 Aktionen von %2 Mods.")
+                    .arg(self->actions_.size())
+                    .arg(self->table_->topLevelItemCount()) +
+                (reachedEnd || next.isEmpty()
+                     ? QString()
+                     : QStringLiteral(" Weiter zurück liest es nicht.")));
         },
         [self, generation](const QString &error) {
             if (self && generation == self->generation_)
@@ -261,6 +391,12 @@ std::vector<const modgql::ModAction *> ModLogWindow::shown() const
     std::vector<const modgql::ModAction *> result;
     for (const auto &action : this->actions_)
     {
+        if (!this->moderator_.isEmpty() &&
+            moderatorKey(action) !=
+                (this->moderator_ == UNKNOWN ? QString() : this->moderator_))
+        {
+            continue;
+        }
         if (!wanted.empty() &&
             std::ranges::find(wanted, action.kind) == wanted.end())
         {
@@ -278,57 +414,105 @@ std::vector<const modgql::ModAction *> ModLogWindow::shown() const
     return result;
 }
 
-void ModLogWindow::refresh()
+void ModLogWindow::rebuildTable()
 {
-    // Counted over everything loaded, so the filters do not change the sums
-    QMap<QString, int> byKind;
-    QMap<QString, int> byModerator;
+    struct Row {
+        QString name;
+        std::array<int, ColumnCount> counts{};
+        /// For the entries without a name: what a few of them say
+        QStringList examples;
+    };
+    QMap<QString, Row> rows;
     for (const auto &action : this->actions_)
     {
-        byKind[kindName(action.kind)]++;
-        if (!action.moderator.isEmpty())
+        const auto key =
+            action.moderator.isEmpty() ? UNKNOWN : moderatorKey(action);
+        auto &row = rows[key];
+        if (row.name.isEmpty())
         {
-            byModerator[action.moderator]++;
+            row.name = action.moderator.isEmpty() ? UNKNOWN : action.moderator;
+        }
+        row.counts[columnOf(action.kind)]++;
+        row.counts[Total]++;
+        if (action.moderator.isEmpty() && row.examples.size() < 12 &&
+            !row.examples.contains(action.text))
+        {
+            row.examples.push_back(action.text);
         }
     }
-    QStringList kindParts;
-    for (auto it = byKind.begin(); it != byKind.end(); ++it)
+
+    this->table_->setSortingEnabled(false);
+    this->table_->clear();
+    for (auto it = rows.begin(); it != rows.end(); ++it)
     {
-        kindParts.push_back(QStringLiteral("%1 %2").arg(it.key()).arg(*it));
-    }
-    std::vector<std::pair<QString, int>> moderators;
-    for (auto it = byModerator.begin(); it != byModerator.end(); ++it)
-    {
-        moderators.emplace_back(it.key(), *it);
-    }
-    std::ranges::sort(moderators, [](const auto &a, const auto &b) {
-        return a.second > b.second;
-    });
-    QStringList moderatorParts;
-    for (const auto &[name, count] : moderators)
-    {
-        if (moderatorParts.size() == 8)
+        auto *item = new QTreeWidgetItem;
+        item->setText(Name, it->name);
+        item->setData(Name, KEY_ROLE, it.key());
+        if (!it->examples.isEmpty())
         {
-            moderatorParts.push_back(QStringLiteral("…"));
+            item->setToolTip(Name, QStringLiteral("Twitch nennt hier keinen "
+                                                  "Mod. Zum Beispiel:\n") +
+                                       it->examples.join('\n'));
+        }
+        for (int column = Total; column < ColumnCount; ++column)
+        {
+            // As a number, so the column sorts by it
+            item->setData(column, Qt::DisplayRole, it->counts[column]);
+            item->setTextAlignment(column, Qt::AlignRight | Qt::AlignVCenter);
+        }
+        this->table_->addTopLevelItem(item);
+        if (it.key() == this->moderator_)
+        {
+            item->setSelected(true);
+        }
+    }
+    this->table_->setSortingEnabled(true);
+}
+
+void ModLogWindow::refresh()
+{
+    const auto actions = this->shown();
+    QString text = QStringLiteral("%1 Einträge").arg(actions.size());
+    for (int i = 0; i < this->table_->topLevelItemCount(); ++i)
+    {
+        const auto *item = this->table_->topLevelItem(i);
+        if (item->data(Name, KEY_ROLE).toString() == this->moderator_)
+        {
+            text += QStringLiteral(" von ") + item->text(Name);
             break;
         }
-        moderatorParts.push_back(QStringLiteral("%1 %2").arg(name).arg(count));
     }
-    this->summary_->setText(
-        this->actions_.empty()
-            ? QString()
-            : kindParts.join(QStringLiteral(" · ")) +
-                  (moderatorParts.isEmpty()
-                       ? QString()
-                       : QStringLiteral("\nWer: ") +
-                             moderatorParts.join(QStringLiteral(", "))));
+    this->summary_->setText(text);
+    this->allModerators_->setVisible(!this->moderator_.isEmpty());
 
     this->list_->clear();
-    for (const auto *action : this->shown())
+    for (const auto *action : actions)
     {
         this->list_->addItem(
             QStringLiteral("%1 · %2").arg(when(action->time), action->text));
     }
+}
+
+QString ModLogWindow::tableAsText() const
+{
+    QStringList lines;
+    QStringList header;
+    for (const auto *name : HEADERS)
+    {
+        header.push_back(QString::fromUtf8(name));
+    }
+    lines.push_back(header.join('\t'));
+    for (int i = 0; i < this->table_->topLevelItemCount(); ++i)
+    {
+        const auto *item = this->table_->topLevelItem(i);
+        QStringList cells;
+        for (int column = 0; column < ColumnCount; ++column)
+        {
+            cells.push_back(item->text(column));
+        }
+        lines.push_back(cells.join('\t'));
+    }
+    return lines.join('\n');
 }
 
 QString ModLogWindow::asText() const

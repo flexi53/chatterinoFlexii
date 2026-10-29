@@ -650,8 +650,7 @@ void SplitHeader::initializeLayout()
             QMenu menu(this);
             for (const auto &[text, command] :
                  {std::pair{"Entbannungsanträge …", "/unbanrequests"},
-                  std::pair{"Mod-Log …", "/modlogs"},
-                  std::pair{"Mod-Statistik …", "/stats"},
+                  std::pair{"Mod-Log und Statistik …", "/modlogs"},
                   std::pair{"Titel und Kategorie …", "/streaminfo"},
                   std::pair{"Werbung …", "/ads"}})
             {
@@ -1088,8 +1087,7 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             // title bar is hidden
             for (const auto &[text, command] :
                  {std::pair{"Entbannungsanträge …", "/unbanrequests"},
-                  std::pair{"Mod-Log …", "/modlogs"},
-                  std::pair{"Mod-Statistik …", "/stats"},
+                  std::pair{"Mod-Log und Statistik …", "/modlogs"},
                   std::pair{"Titel und Kategorie …", "/streaminfo"},
                   std::pair{"Werbung …", "/ads"}})
             {

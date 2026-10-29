@@ -931,8 +931,6 @@ set(SOURCE_FILES
         widgets/dialogs/CrossBanWindow.hpp
         widgets/dialogs/ModLogWindow.cpp
         widgets/dialogs/ModLogWindow.hpp
-        widgets/dialogs/ModStatsWindow.cpp
-        widgets/dialogs/ModStatsWindow.hpp
         widgets/dialogs/ModToolWindow.cpp
         widgets/dialogs/ModToolWindow.hpp
         widgets/dialogs/StreamManageWindow.cpp

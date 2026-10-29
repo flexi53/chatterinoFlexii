@@ -13,13 +13,18 @@ class QButtonGroup;
 class QLabel;
 class QLineEdit;
 class QListWidget;
+class QPushButton;
+class QTreeWidget;
 
 namespace chatterino {
 
-/// ChattiFlexii: what the moderators of a channel did over a while - /modlogs
-/// or the split's menu. Counted by kind and by moderator on top, every
-/// action below, to be narrowed by kind and searched; copied or saved as
-/// text or JSON. Goes through the Twitch app login under Twitch-Extras.
+/// ChattiFlexii: what the moderators of a channel did over a while -
+/// /modlogs, /stats or the split's menu. On top one row per moderator with
+/// their bans, timeouts, deleted messages, lifted ones and the rest, sorted
+/// by a click on a column; a click on a row shows only that moderator's
+/// actions below, a click on one of their numbers only those of that kind.
+/// Below every action, to be narrowed by kind and searched; copied or saved
+/// as text or JSON. Goes through the Twitch app login under Twitch-Extras.
 class ModLogWindow : public ModToolWindow
 {
 public:
@@ -34,20 +39,27 @@ public:
 private:
     void load();
     void loadPage(const QString &cursor, int generation, int page);
-    /// What the filters let through, and the counts over all of it
+    /// The table of moderators, counted over everything loaded
+    void rebuildTable();
+    /// What the filters let through
     void refresh();
     std::vector<const modgql::ModAction *> shown() const;
     QString asText() const;
+    QString tableAsText() const;
     void save();
 
     QString channelId_;
     int hours_;
     std::vector<modgql::ModAction> actions_;
     int generation_ = 0;
+    /// The moderator picked in the table, in lower case - empty for all
+    QString moderator_;
 
     QButtonGroup *range_{};
     QButtonGroup *kind_{};
     QLineEdit *search_{};
+    QTreeWidget *table_{};
+    QPushButton *allModerators_{};
     QLabel *summary_{};
     QListWidget *list_{};
 };

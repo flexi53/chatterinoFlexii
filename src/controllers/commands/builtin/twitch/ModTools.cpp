@@ -16,7 +16,6 @@
 #include "widgets/dialogs/AdsWindow.hpp"
 #include "widgets/dialogs/CrossBanWindow.hpp"
 #include "widgets/dialogs/ModLogWindow.hpp"
-#include "widgets/dialogs/ModStatsWindow.hpp"
 #include "widgets/dialogs/StreamManageWindow.hpp"
 #include "widgets/dialogs/SuspicionWindow.hpp"
 #include "widgets/dialogs/UnbanRequestsWindow.hpp"
@@ -324,8 +323,8 @@ QString modStats(const CommandContext &ctx)
         }
     }
     auto *window =
-        new ModStatsWindow(ctx.twitchChannel->getName(),
-                           ctx.twitchChannel->roomId(), hours, mainWindow());
+        new ModLogWindow(ctx.twitchChannel->getName(),
+                         ctx.twitchChannel->roomId(), hours, mainWindow());
     window->showNear(mainWindow());
     return "";
 }

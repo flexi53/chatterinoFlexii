@@ -27,7 +27,7 @@ QString unbanRequests(const CommandContext &ctx);
 QString suspicion(const CommandContext &ctx);
 /// /modlogs [range] - what the moderators did, e.g. /modlogs 7d
 QString modLogs(const CommandContext &ctx);
-/// /stats [range] - how much each moderator did, e.g. /stats 30d
+/// /stats [range] - the mod log, starting a week back, e.g. /stats 30d
 QString modStats(const CommandContext &ctx);
 /// /raidsend - the raid set up goes now
 QString raidSend(const CommandContext &ctx);

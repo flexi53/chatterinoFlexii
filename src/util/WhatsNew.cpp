@@ -56,6 +56,9 @@ const std::array<Release, 23> RELEASES{{
          "Für Mods: Ein Banner sagt, wenn im Kanal gerade Werbung startet. "
          "Er und der AutoMod-Banner verschwinden nach 30 Sekunden von "
          "selbst, wie die anderen.",
+         "Mod-Log und Mod-Statistik sind jetzt ein Fenster: oben die "
+         "Zahlen je Mod, unten die Aktionen. Ein Klick auf einen Mod zeigt "
+         "nur seine, ein Klick auf eine Zahl nur diese Art.",
      }},
     {"25 October 2026",
      "20. bis 25. Oktober 2026",
