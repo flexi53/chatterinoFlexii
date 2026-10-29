@@ -16,6 +16,7 @@
 #include "controllers/hotkeys/HotkeyController.hpp"
 #include "controllers/ignores/IgnoreController.hpp"
 #include "controllers/moderation/ModChanges.hpp"
+#include "controllers/moderationactions/ModerationIcons.hpp"
 #include "controllers/people/WatchedPeople.hpp"
 #include "controllers/notifications/NotificationController.hpp"
 #include "controllers/sound/ISoundController.hpp"
@@ -303,6 +304,9 @@ void Application::initialize(Settings &settings, const Paths &paths)
         // its filter in step with the list
         WatchedPeople::start();
         WatchedPeople::sync();
+        // The pictures on the moderation buttons live in ChattiFlexii's own
+        // folder, also those chosen before it kept copies
+        moderationicons::keepAll();
     }
 
     // Show crash message.

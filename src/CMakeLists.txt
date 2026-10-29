@@ -254,6 +254,8 @@ set(SOURCE_FILES
         controllers/moderationactions/ModerationAction.hpp
         controllers/moderationactions/ModerationActionModel.cpp
         controllers/moderationactions/ModerationActionModel.hpp
+        controllers/moderationactions/ModerationIcons.cpp
+        controllers/moderationactions/ModerationIcons.hpp
 
         controllers/logging/ChannelLog.cpp
         controllers/logging/ChannelLog.hpp

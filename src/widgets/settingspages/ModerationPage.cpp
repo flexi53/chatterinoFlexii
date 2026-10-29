@@ -8,6 +8,7 @@
 #include "controllers/logging/ChannelLoggingModel.hpp"
 #include "controllers/moderationactions/ModerationAction.hpp"
 #include "controllers/moderationactions/ModerationActionModel.hpp"
+#include "controllers/moderationactions/ModerationIcons.hpp"
 #include "singletons/Logging.hpp"
 #include "singletons/Paths.hpp"
 #include "singletons/Settings.hpp"
@@ -270,9 +271,13 @@ ModerationPage::ModerationPage()
             [this, view](const QModelIndex &clicked) {
                 if (clicked.column() == ModerationActionModel::Column::Icon)
                 {
-                    auto fileUrl = QFileDialog::getOpenFileUrl(
-                        this, "Open Image", QUrl(),
-                        "Image Files (*.png *.jpg *.jpeg)");
+                    // ChattiFlexii: a copy of its own, so the button keeps
+                    // the picture when OneDrive puts the original back in
+                    // the cloud
+                    const auto fileUrl =
+                        moderationicons::keep(QFileDialog::getOpenFileUrl(
+                            this, "Open Image", QUrl(),
+                            "Image Files (*.png *.jpg *.jpeg)"));
                     view->getModel()->setData(clicked, fileUrl, Qt::UserRole);
                     view->getModel()->setData(clicked, fileUrl.fileName(),
                                               Qt::DisplayRole);
