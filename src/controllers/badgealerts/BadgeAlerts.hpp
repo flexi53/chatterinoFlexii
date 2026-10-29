@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include "providers/badgebase/BadgeBase.hpp"
+#include "providers/hallofbadges/HallOfBadges.hpp"
 
 #include <pajlada/signals/signalholder.hpp>
 #include <QColor>
@@ -27,8 +27,8 @@ struct Message;
 using MessagePtr = std::shared_ptr<const Message>;
 
 /// Badges -> New badges: a channel of its own, opened as a tab, that says
-/// when a badge can be had - from BadgeBase, with each user's own key, and
-/// from Twitch, which needs none. Asks every quarter hour while it is
+/// when a badge can be had - from HallOfBadges, which with a connected
+/// account also knows what one lacks, and from Twitch. Asks every quarter hour while it is
 /// switched on, and remembers what it said, so nothing comes twice.
 class BadgeAlerts : public QObject
 {
@@ -53,7 +53,7 @@ public:
 
     struct Event {
         Kind kind;
-        badgebase::Badge badge;
+        hallofbadges::Badge badge;
 
         /// What it is remembered by
         QString key() const;
@@ -68,11 +68,11 @@ public:
         bool paid = true;
     };
 
-    /// What is to be said, from what BadgeBase knows. @a missing is what the
+    /// What is to be said, from what HallOfBadges knows. @a missing is what the
     /// user still lacks, when known; @a reported what was said before.
     static std::vector<Event> events(
-        const std::vector<badgebase::Badge> &claimable,
-        const std::vector<badgebase::Badge> &upcoming,
+        const std::vector<hallofbadges::Badge> &claimable,
+        const std::vector<hallofbadges::Badge> &upcoming,
         const std::optional<QSet<QString>> &missing,
         const QSet<QString> &reported, const QDateTime &now,
         const Options &options);
@@ -81,7 +81,7 @@ public:
     static constexpr int ENDING_SECONDS = 24 * 60 * 60;
 
     /// The message for @a event, with the picture at @a picture - Twitch's
-    /// own at twice the size when @a twitchPicture, BadgeBase's otherwise -
+    /// own at twice the size when @a twitchPicture, HallOfBadges' otherwise -
     /// on @a background when that is a colour
     static MessagePtr messageFor(const Event &event, const QString &picture,
                                  bool twitchPicture,
@@ -100,13 +100,13 @@ private:
     BadgeAlerts();
 
     void check();
-    void checkBadgeBase(const QString &key);
+    void checkHallOfBadges();
     void checkTwitch();
     /// Puts @a events in the tab and remembers them; @a sound for a sound,
     /// when switched on
     void say(const std::vector<Event> &events, bool sound = true);
     void note(const QString &text);
-    QString pictureFor(const badgebase::Badge &badge, bool &twitch) const;
+    QString pictureFor(const hallofbadges::Badge &badge, bool &twitch) const;
 
     void load();
     void save() const;
@@ -120,7 +120,8 @@ private:
     QHash<QString, QString> twitchPictures_;
     /// Whether this start has said what can be had now
     bool summarized_ = false;
-    bool noKeySaid_ = false;
+    bool notConnectedSaid_ = false;
+    bool levelSaid_ = false;
     /// The last thing that went wrong - said once, not every quarter hour
     QString lastProblem_;
     bool asking_ = false;

@@ -641,6 +641,13 @@ account, kept in the keychain only.
   Stream Together (only while Shared Chat is on - Twitch publishes nothing
   otherwise)
 - `/predictioninfo` prints the running prediction
+- The tab **Neue Badges** (Settings -> HallOfBadges) says when a badge can
+  be had, is coming or ends soon, with how to get it, from
+  [hallofbadges.de](https://hallofbadges.de) - the list for everyone, read
+  through the chatti-badges server, which asks the site only every five
+  minutes. **Verbinden** connects an account there in the browser, without
+  typing a key; then the tab also knows what you still lack, and says your
+  level and XP
 
 ## Where the time and the memory go
 

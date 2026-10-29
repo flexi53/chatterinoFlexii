@@ -36,8 +36,8 @@ struct Release {
 /// Newest first. Add to the top when something lands that is worth telling
 /// the user about; everything above what they last saw is shown at once.
 const std::array<Release, 23> RELEASES{{
-    {"27 October 2026",
-     "27. Oktober 2026",
+    {"29 October 2026",
+     "27. bis 29. Oktober 2026",
      {
          "Mod-Statistik: /stats zeigt, wie viele Bans, Timeouts und "
          "gelöschte Nachrichten jeder Mod in diesem Kanal hatte - über einen "
@@ -47,6 +47,12 @@ const std::array<Release, 23> RELEASES{{
          "Mod-Alarme: Neben dem Grund stehen jetzt Vorlagen wie „Bitte "
          "nicht spammen“ oder „Bitte bleib respektvoll“ zum Anklicken. Die "
          "Liste änderst du unter Mod-Alarme → Allgemein.",
+         "Die Bilder der Mod-Knöpfe liegen jetzt in ChattiFlexii selbst - "
+         "OneDrive oder iCloud können sie nicht mehr wegnehmen.",
+         "Der Tab „Neue Badges“ holt alles von hallofbadges.de, mit "
+         "Anleitung zu jedem Badge, und braucht keinen Schlüssel mehr. "
+         "Verbindest du unter Einstellungen → HallOfBadges dein Konto, "
+         "zeigt er auch, was dir fehlt, dein Level und deine XP.",
      }},
     {"25 October 2026",
      "20. bis 25. Oktober 2026",

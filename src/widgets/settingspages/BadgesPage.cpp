@@ -8,7 +8,7 @@
 #include "controllers/accounts/AccountController.hpp"
 #include "controllers/badgealerts/BadgeAlerts.hpp"
 #include "common/Credentials.hpp"
-#include "providers/badgebase/BadgeBase.hpp"
+#include "providers/hallofbadges/HallOfBadges.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchWebBadges.hpp"
 #include "singletons/Settings.hpp"
@@ -44,45 +44,6 @@ void addStandardButton(GeneralPageView &layout, const QString &tooltip,
     layout.addWidget(button);
 }
 
-/// A field for something secret with its three buttons, and a line for
-/// what happened
-struct SecretRow {
-    QLineEdit *field;
-    QPushButton *save;
-    QPushButton *test;
-    QPushButton *forget;
-    QLabel *status;
-};
-
-SecretRow addSecretRow(GeneralPageView &layout, const QString &placeholder,
-                       const QString &forgetText, const QStringList &keywords)
-{
-    SecretRow row{
-        .field = new QLineEdit,
-        .save = new QPushButton("Speichern"),
-        .test = new QPushButton("Testen"),
-        .forget = new QPushButton(forgetText),
-        .status = new QLabel,
-    };
-    row.field->setEchoMode(QLineEdit::Password);
-    row.field->setPlaceholderText(placeholder);
-
-    auto *line = new QHBoxLayout;
-    line->setContentsMargins(0, 0, 0, 0);
-    line->addWidget(row.field, 1);
-    line->addWidget(row.save);
-    line->addWidget(row.test);
-    line->addWidget(row.forget);
-    auto *lineWidget = new QWidget;
-    lineWidget->setLayout(line);
-    layout.addWidget(lineWidget, keywords);
-
-    row.status->setWordWrap(true);
-    row.status->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    layout.addWidget(row.status, keywords);
-    return row;
-}
-
 }  // namespace
 
 BadgesPage::BadgesPage()
@@ -112,7 +73,7 @@ void BadgesPage::initAlerts(GeneralPageView &layout)
         ->setTooltip("Öffnet den Tab „Neue Badges“ und schaut ab jetzt jede "
                      "Viertelstunde nach. Den Tab kannst du schließen und "
                      "mit dem Knopf darunter wieder holen.")
-        ->addKeywords({"badge", "badgebase", "neu", "melden"})
+        ->addKeywords({"badge", "hallofbadges", "neu", "melden"})
         ->addTo(layout);
     // Ticked, the tab is there at once
     s.badgeAlertsEnabled.connect(
@@ -152,8 +113,8 @@ void BadgesPage::initAlerts(GeneralPageView &layout)
                      "etwas kostet.")
         ->addTo(layout);
     SettingWidget::checkbox("Kommt bald", s.badgeAlertsUpcoming)
-        ->setTooltip("Was BadgeBase schon kennt, das aber erst noch kommt - "
-                     "mit Startdatum.")
+        ->setTooltip("Was HallOfBadges schon kennt, das aber erst noch kommt "
+                     "- mit Startdatum.")
         ->addTo(layout);
     SettingWidget::checkbox("Endet bald", s.badgeAlertsEnding)
         ->setTooltip("Einen Tag, bevor ein Badge nicht mehr zu holen ist.")
@@ -166,16 +127,16 @@ void BadgesPage::initAlerts(GeneralPageView &layout)
         ->addKeywords({"kostenlos", "kostenpflichtig", "sub", "paid", "free"})
         ->addTo(layout);
     SettingWidget::checkbox("Nur, was mir noch fehlt", s.badgeAlertsOnlyMissing)
-        ->setTooltip("BadgeBase weiß, welche Badges du schon hast - dazu "
-                     "kommt dann nichts mehr. Das gilt für „Jetzt "
-                     "verfügbar“ und „Endet bald“.")
+        ->setTooltip("Mit verbundenem HallOfBadges-Konto weiß der Tab, "
+                     "welche Badges du schon hast - dazu kommt dann nichts "
+                     "mehr. Das gilt für „Jetzt verfügbar“ und „Endet bald“.")
         ->addKeywords({"fehlt", "missing"})
         ->addTo(layout);
     SettingWidget::checkbox("Auch neue Badges von Twitch selbst",
                             s.badgeAlertsTwitch)
         ->setTooltip("Jedes neue globale Badge, sobald Twitch es freischaltet "
-                     "- auch ohne BadgeBase-Schlüssel, dann aber ohne "
-                     "Termine.")
+                     "- auch wenn HallOfBadges gerade nicht zu erreichen ist, "
+                     "dann aber ohne Termine.")
         ->addKeywords({"twitch", "global"})
         ->addTo(layout);
     SettingWidget::checkbox("Ton bei einer Meldung", s.badgeAlertsSound)
@@ -265,7 +226,7 @@ void BadgesPage::initAlerts(GeneralPageView &layout)
 
     layout.addSubtitle("Wo die Schlüssel liegen");
     layout.addDescription(
-        "Der Browser-Login und der BadgeBase-Schlüssel liegen normalerweise "
+        "Der Browser-Login und die HallOfBadges-Verbindung liegen normalerweise "
         "im Schlüsselbund des Systems. Dort fragt macOS bei jeder neuen "
         "Version einmal nach deinem Passwort, weil sich die Signatur des "
         "Programms ändert - bei zwei Schlüsseln also zweimal.");
@@ -308,7 +269,7 @@ void BadgesPage::initAlerts(GeneralPageView &layout)
 
                 webbadges::load(this, [this, local, where, showWhere](
                                           const QString &token) {
-                    badgebase::loadKey(
+                    hallofbadges::loadToken(
                         this, [local, token, where,
                                showWhere](const QString &key) {
                             getSettings()->keepSecretsLocally.setValue(local);
@@ -325,11 +286,12 @@ void BadgesPage::initAlerts(GeneralPageView &layout)
                             }
                             if (key.isEmpty())
                             {
-                                missing.append("BadgeBase-Schlüssel");
+                                missing.append("HallOfBadges-Verbindung");
                             }
-                            else if (badgebase::storeKey(key))
+                            else
                             {
-                                moved.append("BadgeBase-Schlüssel");
+                                hallofbadges::storeToken(key);
+                                moved.append("HallOfBadges-Verbindung");
                             }
 
                             // Only now out of the old place, and only what
@@ -354,12 +316,12 @@ void BadgesPage::initAlerts(GeneralPageView &layout)
                                     if (local)
                                     {
                                         Credentials::eraseFromKeychain(
-                                            "badgebase", "key");
+                                            "hallofbadges", "token");
                                     }
                                     else
                                     {
                                         Credentials::eraseFromLocal(
-                                            "badgebase", "key");
+                                            "hallofbadges", "token");
                                     }
                                 }
                             }
@@ -386,119 +348,87 @@ void BadgesPage::initAlerts(GeneralPageView &layout)
             });
     }
 
-    layout.addSubtitle("BadgeBase-Schlüssel");
+    layout.addSubtitle("HallOfBadges-Konto");
     layout.addDescription(
-        "Für Termine, „kommt bald“ und „fehlt dir noch“. Jeder braucht einen "
-        "eigenen - kostenlos unter "
-        "<a href=\"https://badgebase.de/login/\">badgebase.de/login</a>. "
-        "Er bleibt auf diesem Computer - im Schlüsselbund oder, wenn du es "
-        "oben umstellst, verschlüsselt daneben - nie in die Einstellungen, "
-        "einen Export, ein Backup oder "
-        "den Abgleich - und gehört nicht in einen Chat.");
-    const auto key =
-        addSecretRow(layout, "Schlüssel hier einfügen", "Schlüssel löschen",
-                     {"badgebase", "schlüssel", "key"});
+        "Was es gerade gibt und was bald kommt, zeigt der Tab für alle - von "
+        "<a href=\"https://hallofbadges.de/?ref=chattiflexii\">"
+        "hallofbadges.de</a>. Verbindest du dein Konto dort, kommt dazu, was "
+        "dir noch fehlt, dein Level und deine XP. Das geht im Browser: "
+        "anmelden, „Verbinden“ drücken, fertig. Die Verbindung bleibt auf "
+        "diesem Computer - im Schlüsselbund oder, wenn du es oben umstellst, "
+        "verschlüsselt daneben.");
+    {
+        auto *connect = new QPushButton("Verbinden …");
+        connect->setToolTip("Öffnet hallofbadges.de im Browser - dort "
+                            "anmelden und „Verbinden“ drücken");
+        auto *disconnect = new QPushButton("Trennen");
+        auto *line = new QHBoxLayout;
+        line->setContentsMargins(0, 0, 0, 0);
+        line->addWidget(connect);
+        line->addWidget(disconnect);
+        line->addStretch(1);
+        auto *lineWidget = new QWidget;
+        lineWidget->setLayout(line);
+        layout.addWidget(lineWidget,
+                         {"hallofbadges", "konto", "verbinden", "level"});
 
-    if (!badgebase::canStore())
-    {
-        for (auto *widget : std::initializer_list<QWidget *>{
-                 key.field, key.save, key.test, key.forget})
+        auto *status = new QLabel;
+        status->setWordWrap(true);
+        status->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        layout.addWidget(status, {"hallofbadges", "konto", "verbinden"});
+
+        if (!hallofbadges::canStore())
         {
-            widget->setEnabled(false);
-        }
-        key.status->setText("Geht nur mit dem Schlüsselbund des Systems - in "
+            connect->setEnabled(false);
+            disconnect->setEnabled(false);
+            status->setText("Geht nur mit dem Schlüsselbund des Systems - in "
                             "der portablen Version nicht.");
-    }
-    else
-    {
-        auto *status = key.status;
-        badgebase::loadKey(status, [status](const QString &stored) {
-            status->setText(stored.isEmpty()
-                                ? "Kein Schlüssel gespeichert."
-                                : "Ein Schlüssel ist im Schlüsselbund.");
-        });
-        QObject::connect(
-            key.save, &QPushButton::clicked, status,
-            [field = key.field, status] {
-                const auto text = field->text().trimmed();
-                field->clear();
-                if (!badgebase::storeKey(text))
-                {
-                    status->setText("Das sieht nicht nach einem "
-                                    "BadgeBase-Schlüssel aus.");
-                    return;
-                }
-                status->setText("Gespeichert im Schlüsselbund. Jetzt Testen.");
+        }
+        else
+        {
+            hallofbadges::loadToken(status, [status, disconnect](
+                                                const QString &stored) {
+                disconnect->setEnabled(!stored.isEmpty());
+                status->setText(stored.isEmpty() ? "Nicht verbunden."
+                                                 : "Verbunden.");
             });
-        QObject::connect(key.test, &QPushButton::clicked, status, [status] {
-            status->setText("Frage BadgeBase …");
-            const QPointer<QLabel> guard(status);
-            badgebase::loadKey(status, [guard](const QString &stored) {
-                if (guard.isNull())
-                {
-                    return;
-                }
-                if (stored.isEmpty())
-                {
-                    guard->setText("Kein Schlüssel gespeichert.");
-                    return;
-                }
-                badgebase::get(
-                    stored, "/badges?status=claimable", guard.data(),
-                    [guard, stored](const QJsonObject &answer) {
-                        if (guard.isNull())
-                        {
-                            return;
-                        }
-                        const auto all = badgebase::badgesIn(answer);
-                        const auto base =
-                            QStringLiteral("Der Schlüssel gilt - gerade %1 "
-                                           "Badges zu holen")
-                                .arg(all.size());
-                        guard->setText(base + ".");
-                        auto account =
-                            getApp()->getAccounts()->twitch.getCurrent();
-                        if (account == nullptr || account->isAnon())
-                        {
-                            return;
-                        }
-                        badgebase::get(
-                            stored,
-                            QStringLiteral("/user/%1/missing")
-                                .arg(QString::fromUtf8(QUrl::toPercentEncoding(
-                                    account->getUserName().toLower()))),
-                            guard.data(),
-                            [guard, base](const QJsonObject &answer) {
-                                if (!guard.isNull())
-                                {
-                                    guard->setText(
-                                        base +
-                                        QStringLiteral(", dir fehlen davon "
-                                                       "%1.")
-                                            .arg(badgebase::badgesIn(answer)
-                                                     .size()));
-                                }
-                            },
-                            [](const QString &) {});
-                    },
-                    [guard](const QString &why) {
-                        if (!guard.isNull())
-                        {
-                            guard->setText(why);
-                        }
-                    });
-            });
-        });
-        QObject::connect(key.forget, &QPushButton::clicked, status, [status] {
-            badgebase::eraseKey();
-            status->setText("Schlüssel gelöscht.");
-        });
+            QObject::connect(
+                connect, &QPushButton::clicked, status, [status, disconnect] {
+                    status->setText("Im Browser bestätigen - hier wartet es "
+                                    "bis zu zehn Minuten …");
+                    const QPointer<QLabel> guard(status);
+                    hallofbadges::connect(
+                        status,
+                        [guard, disconnect](const QString &login) {
+                            if (guard.isNull())
+                            {
+                                return;
+                            }
+                            guard->setText(
+                                QStringLiteral("Verbunden als %1.").arg(login));
+                            disconnect->setEnabled(true);
+                            BadgeAlerts::instance().checkNow();
+                        },
+                        [guard](const QString &why) {
+                            if (!guard.isNull())
+                            {
+                                guard->setText(why);
+                            }
+                        });
+                });
+            QObject::connect(disconnect, &QPushButton::clicked, status,
+                             [status, disconnect] {
+                                 hallofbadges::disconnect();
+                                 disconnect->setEnabled(false);
+                                 status->setText("Getrennt.");
+                             });
+        }
     }
 
     addStandardButton(
         layout,
-        "Was gemeldet wird und die Farben wieder so wie am Anfang - der "
-        "Schlüssel bleibt",
+        "Was gemeldet wird und die Farben wieder so wie am Anfang - die "
+        "Verbindung bleibt",
         [&s] {
             for (auto *setting :
                  {&s.badgeAlertsAvailable, &s.badgeAlertsUpcoming,

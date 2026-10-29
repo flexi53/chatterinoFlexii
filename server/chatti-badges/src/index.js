@@ -206,11 +206,80 @@ async function setListed(env, id, login, version, size, client) {
     await env.BADGES.put("list", JSON.stringify(list));
 }
 
+/// HallOfBadges' list of badges to get and coming soon, for every
+/// ChattiFlexii's badge tab. Fetched from hallofbadges.de at most every five
+/// minutes and kept in KV - workers.dev has no cache of its own - so the
+/// site sees the same few requests however many ask here. When it cannot be
+/// reached, the last list stays.
+const HOB_LIST_URL = "https://hallofbadges.de/api/chatti/badges";
+const HOB_LIST_SECONDS = 300;
+let hobList = null;
+
+async function readHobList(env) {
+    const now = Date.now();
+    if (hobList && now - hobList.at < HOB_LIST_SECONDS * 1000) {
+        return hobList;
+    }
+    const kept = await env.BADGES.get("hob:badges", "json");
+    if (kept && now - kept.at < HOB_LIST_SECONDS * 1000) {
+        hobList = kept;
+        return kept;
+    }
+    try {
+        const response = await fetch(HOB_LIST_URL, {
+            headers: { "User-Agent": "chatti-badges" },
+        });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        const body = await response.text();
+        const parsed = JSON.parse(body);
+        if (!Array.isArray(parsed.claimable)) {
+            throw new Error("no list");
+        }
+        const etag =
+            response.headers.get("ETag") || `"${now.toString(36)}"`;
+        hobList = { body, etag, at: now };
+        await env.BADGES.put("hob:badges", JSON.stringify(hobList));
+        return hobList;
+    } catch (error) {
+        // The last one there was, tried again only after another while
+        const stale = kept || hobList;
+        if (stale) {
+            hobList = { ...stale, at: now };
+            return hobList;
+        }
+        throw error;
+    }
+}
+
 async function handle(request, env) {
     const url = new URL(request.url);
     const origin = url.origin;
     const parts = url.pathname.split("/").filter(Boolean);
     const method = request.method;
+
+    if (
+        method === "GET" &&
+        parts.length === 2 &&
+        parts[0] === "hallofbadges" &&
+        parts[1] === "badges"
+    ) {
+        const list = await readHobList(env);
+        const headers = {
+            ETag: list.etag,
+            "Cache-Control": `public, max-age=${HOB_LIST_SECONDS}`,
+        };
+        if (request.headers.get("If-None-Match") === list.etag) {
+            return new Response(null, { status: 304, headers });
+        }
+        return new Response(list.body, {
+            headers: {
+                "Content-Type": "application/json; charset=utf-8",
+                ...headers,
+            },
+        });
+    }
 
     // Everything approved, for every ChattiFlexii to show
     if (method === "GET" && parts.length === 1 && parts[0] === "badges") {

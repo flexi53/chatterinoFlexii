@@ -955,8 +955,8 @@ set(SOURCE_FILES
         controllers/badgealerts/BadgeAlerts.hpp
         controllers/moderation/ModChanges.cpp
         controllers/moderation/ModChanges.hpp
-        providers/badgebase/BadgeBase.cpp
-        providers/badgebase/BadgeBase.hpp
+        providers/hallofbadges/HallOfBadges.cpp
+        providers/hallofbadges/HallOfBadges.hpp
         widgets/dialogs/NukePopup.cpp
         widgets/dialogs/NukePopup.hpp
         widgets/dialogs/ModAlertPopup.cpp

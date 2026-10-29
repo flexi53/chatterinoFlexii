@@ -140,13 +140,13 @@ QString BadgeAlerts::Event::key() const
 }
 
 std::vector<BadgeAlerts::Event> BadgeAlerts::events(
-    const std::vector<badgebase::Badge> &claimable,
-    const std::vector<badgebase::Badge> &upcoming,
+    const std::vector<hallofbadges::Badge> &claimable,
+    const std::vector<hallofbadges::Badge> &upcoming,
     const std::optional<QSet<QString>> &missing, const QSet<QString> &reported,
     const QDateTime &now, const Options &options)
 {
     std::vector<Event> found;
-    const auto add = [&](Kind kind, const badgebase::Badge &badge) {
+    const auto add = [&](Kind kind, const hallofbadges::Badge &badge) {
         const Event event{kind, badge};
         if (!reported.contains(event.key()))
         {
@@ -156,7 +156,7 @@ std::vector<BadgeAlerts::Event> BadgeAlerts::events(
 
     // Those that cost something only when asked for - one not known to cost
     // anything counts as free
-    const auto wanted = [&options](const badgebase::Badge &badge) {
+    const auto wanted = [&options](const hallofbadges::Badge &badge) {
         return options.paid || badge.paid != true;
     };
 
@@ -283,6 +283,12 @@ MessagePtr BadgeAlerts::messageFor(const Event &event, const QString &picture,
         details.append(QLocale(QLocale::German).toString(badge.holders) +
                        QStringLiteral(" haben es"));
     }
+    // How to get it, where it can be had
+    if (!badge.how.isEmpty() && (event.kind == Kind::Available ||
+                                 event.kind == Kind::Ending))
+    {
+        details.append(badge.how);
+    }
 
     MessageBuilder builder;
     builder->flags.set(MessageFlag::DoNotLog);
@@ -296,7 +302,7 @@ MessagePtr BadgeAlerts::messageFor(const Event &event, const QString &picture,
     builder.emplace<TimestampElement>(QTime::currentTime());
     if (!picture.isEmpty())
     {
-        // Twitch's picture is twice the size it is shown at, BadgeBase's
+        // Twitch's picture is twice the size it is shown at, HallOfBadges'
         // four times
         builder
             .emplace<ImageElement>(
@@ -306,7 +312,7 @@ MessagePtr BadgeAlerts::messageFor(const Event &event, const QString &picture,
     }
     builder.emplace<TextElement>(label, MessageElementFlag::Text,
                                  MessageColor::System);
-    // Whether it costs something, where BadgeBase says so - up front, where
+    // Whether it costs something, where HallOfBadges says so - up front, where
     // it is seen at a glance
     QString price;
     if (event.kind != Kind::NewOnTwitch && badge.paid)
@@ -367,28 +373,12 @@ void BadgeAlerts::check()
 
 void BadgeAlerts::checkTwitch()
 {
-    const auto continueWithBadgeBase = [this] {
-        badgebase::loadKey(this, [this](const QString &key) {
-            if (key.isEmpty())
-            {
-                this->asking_ = false;
-                if (!this->noKeySaid_)
-                {
-                    this->noKeySaid_ = true;
-                    this->note(QStringLiteral(
-                        "Ohne BadgeBase-Schlüssel meldet dieser Tab nur neue "
-                        "Badges von Twitch - ohne Termine und ohne „fehlt "
-                        "dir noch“. Den Schlüssel trägst du unter "
-                        "Einstellungen → HallOfBadges ein."));
-                }
-                return;
-            }
-            this->checkBadgeBase(key);
-        });
+    const auto continueWithHallOfBadges = [this] {
+        this->checkHallOfBadges();
     };
 
     getHelix()->getGlobalBadges(
-        [this, continueWithBadgeBase](const HelixGlobalBadges &badges) {
+        [this, continueWithHallOfBadges](const HelixGlobalBadges &badges) {
             QSet<QString> now;
             std::vector<Event> fresh;
             for (const auto &set : badges.badgeSets)
@@ -405,7 +395,7 @@ void BadgeAlerts::checkTwitch()
                     if (!this->twitchKnown_.isEmpty() &&
                         !this->twitchKnown_.contains(id))
                     {
-                        badgebase::Badge badge;
+                        hallofbadges::Badge badge;
                         badge.id = id;
                         badge.setId = set.setID;
                         badge.title = version.title;
@@ -421,17 +411,17 @@ void BadgeAlerts::checkTwitch()
                 this->say(fresh);
             }
             this->save();
-            continueWithBadgeBase();
+            continueWithHallOfBadges();
         },
-        [continueWithBadgeBase](auto, const QString &) {
-            continueWithBadgeBase();
+        [continueWithHallOfBadges](auto, const QString &) {
+            continueWithHallOfBadges();
         });
 }
 
-void BadgeAlerts::checkBadgeBase(const QString &key)
+void BadgeAlerts::checkHallOfBadges()
 {
-    auto claimable = std::make_shared<std::vector<badgebase::Badge>>();
-    auto upcoming = std::make_shared<std::vector<badgebase::Badge>>();
+    auto claimable = std::make_shared<std::vector<hallofbadges::Badge>>();
+    auto upcoming = std::make_shared<std::vector<hallofbadges::Badge>>();
 
     const auto failed = [this](const QString &why) {
         this->asking_ = false;
@@ -521,48 +511,56 @@ void BadgeAlerts::checkBadgeBase(const QString &key)
         this->lastProblem_.clear();
     };
 
-    badgebase::get(
-        key, QStringLiteral("/badges?status=claimable"), this,
-        [this, key, claimable, upcoming, finish,
-         failed](const QJsonObject &answer) {
-            *claimable = badgebase::badgesIn(answer);
-            badgebase::get(
-                key, QStringLiteral("/badges?status=upcoming"), this,
-                [this, key, upcoming, finish](const QJsonObject &answer) {
-                    *upcoming = badgebase::badgesIn(answer);
+    hallofbadges::badges(
+        this,
+        [this, claimable, upcoming, finish](
+            std::vector<hallofbadges::Badge> live,
+            std::vector<hallofbadges::Badge> soon) {
+            *claimable = std::move(live);
+            *upcoming = std::move(soon);
 
-                    // What they still lack - only with a login to ask for
-                    auto account = getApp()->getAccounts()->twitch.getCurrent();
-                    if (account == nullptr || account->isAnon())
+            // What they still lack - only with an account connected
+            hallofbadges::loadToken(this, [this, finish](const QString &token) {
+                if (token.isEmpty())
+                {
+                    if (!this->notConnectedSaid_)
                     {
-                        finish(std::nullopt);
-                        return;
+                        this->notConnectedSaid_ = true;
+                        this->note(QStringLiteral(
+                            "Was dir noch fehlt, dein Level und deine XP "
+                            "kommen dazu, wenn du dein HallOfBadges-Konto "
+                            "verbindest: Einstellungen → HallOfBadges → "
+                            "Verbinden."));
                     }
-                    badgebase::get(
-                        key,
-                        QStringLiteral("/user/%1/missing")
-                            .arg(QString::fromUtf8(QUrl::toPercentEncoding(
-                                account->getUserName().toLower()))),
-                        this,
-                        [finish](const QJsonObject &answer) {
-                            QSet<QString> ids;
-                            for (const auto &badge :
-                                 badgebase::badgesIn(answer))
-                            {
-                                ids.insert(badge.id);
-                            }
-                            finish(ids);
-                        },
-                        [finish](const QString &) {
-                            finish(std::nullopt);
-                        });
-                },
-                failed);
+                    finish(std::nullopt);
+                    return;
+                }
+                hallofbadges::me(
+                    token, this,
+                    [this, finish](hallofbadges::Me me) {
+                        if (!this->levelSaid_)
+                        {
+                            this->levelSaid_ = true;
+                            this->note(
+                                QStringLiteral("HallOfBadges: %1 - Level %2, "
+                                               "%3 XP. %4")
+                                    .arg(me.name)
+                                    .arg(me.level)
+                                    .arg(QLocale(QLocale::German)
+                                             .toString(me.points))
+                                    .arg(me.profile));
+                        }
+                        finish(me.missing);
+                    },
+                    [finish](const QString &) {
+                        finish(std::nullopt);
+                    });
+            });
         },
         failed);
 }
 
-QString BadgeAlerts::pictureFor(const badgebase::Badge &badge,
+QString BadgeAlerts::pictureFor(const hallofbadges::Badge &badge,
                                 bool &twitch) const
 {
     if (auto it = this->twitchPictures_.constFind(badge.setId);

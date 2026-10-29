@@ -10,8 +10,9 @@
 namespace chatterino {
 
 /// Everything about badges: a tab that says when a new one can be had, and
-/// choosing which one you wear. Both need something of your own - a
-/// BadgeBase key, the login of your browser - kept in the system's keychain.
+/// choosing which one you wear. Both can use something of your own - a
+/// connected HallOfBadges account, the login of your browser - kept in the
+/// system's keychain.
 class BadgesPage : public SettingsPage
 {
 public:
