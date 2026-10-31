@@ -16,6 +16,7 @@
 #include <QSize>
 #include <QString>
 #include <QTimer>
+#include <QTextLayout>
 
 #include <functional>
 #include <memory>
@@ -79,11 +80,24 @@ public:
     /// Which stretches of the text are drawn in a colour of their own
     void setRuns(std::vector<headerparts::Run> runs);
 
+    /// ChattiFlexii: the stretch of the text a click opens somewhere - the
+    /// category, which goes to its page on Steam. A length of 0 for none.
+    void setLink(int from, int length);
+    /// Whether @a pos, in the title's own coordinates, lies over that
+    /// stretch as it is drawn
+    bool linkAt(QPoint pos) const;
+
 protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
+    /// Lays the text out in one line the way it is drawn, and says where
+    /// that line starts - nothing when there is no line to lay out
+    std::optional<QPointF> layOut(QTextLayout &layout) const;
+
     std::vector<headerparts::Run> runs_;
+    int linkFrom_{};
+    int linkLength_{};
 };
 
 /// How lively the chat was, as a small curve in the split header - see

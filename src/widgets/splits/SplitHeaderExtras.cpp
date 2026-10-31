@@ -45,6 +45,73 @@ void HeaderTitle::setRuns(std::vector<headerparts::Run> runs)
     this->update();
 }
 
+void HeaderTitle::setLink(int from, int length)
+{
+    this->linkFrom_ = from;
+    this->linkLength_ = length;
+}
+
+bool HeaderTitle::linkAt(QPoint pos) const
+{
+    if (this->linkLength_ <= 0)
+    {
+        return false;
+    }
+
+    const auto text = this->shouldElide_ ? this->elidedText_ : this->text_;
+    const auto font =
+        getApp()->getFonts()->getFont(this->getFontStyle(), this->scale());
+    QTextLayout layout(text, font, const_cast<HeaderTitle *>(this));
+    const auto origin = this->layOut(layout);
+    if (!origin)
+    {
+        return false;
+    }
+
+    // Only what is still on screen - "..." is not the category
+    const auto from = std::clamp(this->linkFrom_, 0, int(text.size()));
+    const auto to = std::clamp(this->linkFrom_ + this->linkLength_, from,
+                               int(text.size()));
+    if (from == to)
+    {
+        return false;
+    }
+    const auto line = layout.lineAt(0);
+    const auto left = origin->x() + line.cursorToX(from);
+    const auto right = origin->x() + line.cursorToX(to);
+    return pos.x() >= left && pos.x() < right;
+}
+
+std::optional<QPointF> HeaderTitle::layOut(QTextLayout &layout) const
+{
+    const auto rect = this->textRect();
+
+    QTextOption option;
+    option.setWrapMode(QTextOption::NoWrap);
+    layout.setTextOption(option);
+
+    layout.beginLayout();
+    auto line = layout.createLine();
+    if (!line.isValid())
+    {
+        layout.endLayout();
+        return std::nullopt;
+    }
+    line.setLineWidth(std::max(qreal(1), rect.width()));
+    line.setPosition({0, 0});
+    layout.endLayout();
+
+    // From the left, or in the middle where the whole line fits, as Label
+    // lays it out
+    auto left = rect.left();
+    if (this->centered_ && line.naturalTextWidth() <= rect.width())
+    {
+        left += (rect.width() - line.naturalTextWidth()) / 2;
+    }
+    const auto top = rect.top() + ((rect.height() - line.height()) / 2);
+    return QPointF(left, top);
+}
+
 void HeaderTitle::paintEvent(QPaintEvent *event)
 {
     if (this->runs_.empty())
@@ -61,7 +128,6 @@ void HeaderTitle::paintEvent(QPaintEvent *event)
     // What is really on screen: a narrow header cuts the title short, and
     // what was cut away carries no colour any more
     const auto text = this->shouldElide_ ? this->elidedText_ : this->text_;
-    const auto rect = this->textRect();
 
     // One line, laid out once, with a colour hung on the stretches that
     // have one. Measuring the pieces and painting them apart moved the
@@ -69,10 +135,6 @@ void HeaderTitle::paintEvent(QPaintEvent *event)
     // a whole word.
     QTextLayout layout(text, font, painter.device());
     layout.setCacheEnabled(true);
-
-    QTextOption option;
-    option.setWrapMode(QTextOption::NoWrap);
-    layout.setTextOption(option);
 
     QList<QTextLayout::FormatRange> formats;
     for (const auto &run : this->runs_)
@@ -90,28 +152,14 @@ void HeaderTitle::paintEvent(QPaintEvent *event)
     }
     layout.setFormats(formats);
 
-    layout.beginLayout();
-    auto line = layout.createLine();
-    if (!line.isValid())
+    const auto origin = this->layOut(layout);
+    if (!origin)
     {
-        layout.endLayout();
         return;
     }
-    line.setLineWidth(std::max(qreal(1), rect.width()));
-    line.setPosition({0, 0});
-    layout.endLayout();
-
-    // From the left, or in the middle where the whole line fits, as Label
-    // lays it out
-    auto left = rect.left();
-    if (this->centered_ && line.naturalTextWidth() <= rect.width())
-    {
-        left += (rect.width() - line.naturalTextWidth()) / 2;
-    }
-    const auto top = rect.top() + ((rect.height() - line.height()) / 2);
 
     painter.setPen(this->palette().windowText().color());
-    layout.draw(&painter, QPointF(left, top));
+    layout.draw(&painter, *origin);
 }
 
 HeaderPicture::HeaderPicture(Shape shape, int gap, QWidget *parent)

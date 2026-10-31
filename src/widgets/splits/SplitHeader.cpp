@@ -59,10 +59,13 @@
 #include <QHash>
 #include <QHBoxLayout>
 #include <QInputDialog>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPainter>
+#include <QUrlQuery>
 #include <QVBoxLayout>
 
 #include <cmath>
@@ -93,6 +96,68 @@ QString guessedCoverUrl(const QString &gameId)
 }
 
 using namespace chatterino;
+
+/// Only letters and digits, in small letters - Twitch and Steam write the
+/// same game with other dashes, colons and trademark signs
+QString plainName(const QString &name)
+{
+    QString plain;
+    for (const auto c : name)
+    {
+        if (c.isLetterOrNumber())
+        {
+            plain += c.toLower();
+        }
+    }
+    return plain;
+}
+
+/// ChattiFlexii: opens @a game on Steam. Steam's own search is asked which
+/// of its games carries that name - only where one does, word for word,
+/// does its page open, otherwise the search for it does. Categories like
+/// Just Chatting are no game, and something merely starting with the same
+/// words is too often the wrong one.
+void openOnSteam(const QString &game, QObject *caller)
+{
+    const auto search = [game] {
+        QUrl url(QStringLiteral("https://store.steampowered.com/search/"));
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("term"), game);
+        url.setQuery(query);
+        QDesktopServices::openUrl(url);
+    };
+
+    QUrl url(QStringLiteral("https://store.steampowered.com/api/storesearch/"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("term"), game);
+    query.addQueryItem(QStringLiteral("cc"), QStringLiteral("DE"));
+    query.addQueryItem(QStringLiteral("l"), QStringLiteral("german"));
+    url.setQuery(query);
+
+    NetworkRequest(url, NetworkRequestType::Get)
+        .caller(caller)
+        .timeout(5000)
+        .onSuccess([game, search](const NetworkResult &result) {
+            const auto wanted = plainName(game);
+            const auto items = result.parseJson().value("items").toArray();
+            for (const auto &item : items)
+            {
+                const auto app = item.toObject();
+                if (plainName(app.value("name").toString()) == wanted)
+                {
+                    QDesktopServices::openUrl(QUrl(
+                        QStringLiteral("https://store.steampowered.com/app/") +
+                        QString::number(app.value("id").toInteger())));
+                    return;
+                }
+            }
+            search();
+        })
+        .onError([search](const auto &) {
+            search();
+        })
+        .execute();
+}
 
 /// The width of the standard button.
 constexpr const int BUTTON_WIDTH = 28;
@@ -713,6 +778,9 @@ void SplitHeader::initializeLayout()
     // mouse does on to the bar, see eventFilter
     this->titleLabel_->installEventFilter(this);
     this->statsLabel_->installEventFilter(this);
+    // ChattiFlexii: so the hand shows over the category before a click
+    this->titleLabel_->setMouseTracking(true);
+    this->statsLabel_->setMouseTracking(true);
     this->titleBox_->installEventFilter(this);
     this->channelPicture_->installEventFilter(this);
     this->coverPicture_->installEventFilter(this);
@@ -1549,7 +1617,12 @@ void SplitHeader::updatePictures()
             this->fetchCover(gameId);
         }
     }
-    this->coverPicture_->setToolTip(game);
+    this->coverGame_ = game;
+    this->coverPicture_->setToolTip(
+        game.isEmpty()
+            ? QString()
+            : game + QStringLiteral(" - Klick öffnet das Spiel auf Steam"));
+    this->coverPicture_->setCursor(Qt::PointingHandCursor);
 
     // How lively the chat was
     // Titelleiste switches the curve off everywhere, and the
@@ -1756,6 +1829,8 @@ void SplitHeader::updateChannelText()
     // this channel has any and the bar was asked to stand in two lines
     QString second;
     std::vector<headerparts::Run> secondRuns;
+    // ChattiFlexii: what the channel streams, while it is live
+    QString game;
     const bool wasTwoRows = this->twoRows_;
     this->twoRows_ = false;
     // Only once the picture is really there - until it has loaded, or if
@@ -1820,6 +1895,7 @@ void SplitHeader::updateChannelText()
                 this->lastThumbnail_.restart();
             }
             this->tooltipText_ = formatTooltip(*streamStatus, this->thumbnail_);
+            game = streamStatus->game;
             // ChattiFlexii: the audience over time, so the title can say
             // which way it is going
             channelnumbers::noteViewers(twitchChannel->roomId(),
@@ -1877,6 +1953,7 @@ void SplitHeader::updateChannelText()
                 this->lastThumbnail_.restart();
             }
             this->tooltipText_ = formatTooltip(twitch, this->thumbnail_, true);
+            game = twitch.game;
             this->twoRows_ = getSettings()->headerTwoRows;
             afterName = headerparts::titleAfterName(
                 twitch, {}, &runs,
@@ -1910,6 +1987,16 @@ void SplitHeader::updateChannelText()
                                    : title);
     this->statsLabel_->setRuns(secondRuns);
     this->statsLabel_->setText(second);
+
+    // ChattiFlexii: the category in the title opens its game on Steam
+    this->titleGame_ = game;
+    const auto markGame = [&game](HeaderTitle *label, const QString &text) {
+        const auto at =
+            game.isEmpty() ? -1 : text.indexOf(QStringLiteral(" - ") + game);
+        label->setLink(at < 0 ? 0 : at + 3, at < 0 ? 0 : int(game.size()));
+    };
+    markGame(this->titleLabel_, title);
+    markGame(this->statsLabel_, second);
     if (this->twoRows_ != wasTwoRows)
     {
         this->applyHeights(this->scale());
@@ -2152,6 +2239,55 @@ bool SplitHeader::eventFilter(QObject *watched, QEvent *event)
              event->type() == QEvent::Enter)
     {
         this->hideChannelTooltip();
+    }
+
+    // ChattiFlexii: a click on the category - the cover or its name in the
+    // title - opens the game on Steam. Here too a drag still moves the
+    // split.
+    auto *title = watched == this->titleLabel_   ? this->titleLabel_
+                  : watched == this->statsLabel_ ? this->statsLabel_
+                                                 : nullptr;
+    if (title != nullptr || watched == this->coverPicture_)
+    {
+        auto *mouse = dynamic_cast<QMouseEvent *>(event);
+        const auto overGame = [&] {
+            const auto pos = mouse->position().toPoint();
+            return title != nullptr
+                       ? !this->titleGame_.isEmpty() && title->linkAt(pos)
+                       : !this->coverGame_.isEmpty() &&
+                             this->coverPicture_->rect().contains(pos);
+        };
+        if (mouse != nullptr && title != nullptr &&
+            event->type() == QEvent::MouseMove)
+        {
+            if (overGame())
+            {
+                title->setCursor(Qt::PointingHandCursor);
+            }
+            else
+            {
+                title->unsetCursor();
+            }
+        }
+        else if (event->type() == QEvent::MouseButtonPress &&
+                 mouse != nullptr && mouse->button() == Qt::LeftButton)
+        {
+            this->gameClickStart_ =
+                overGame() ? mouse->globalPosition().toPoint() : QPoint();
+        }
+        else if (event->type() == QEvent::MouseButtonRelease &&
+                 mouse != nullptr && mouse->button() == Qt::LeftButton &&
+                 !this->gameClickStart_.isNull() &&
+                 distance(this->gameClickStart_,
+                          mouse->globalPosition().toPoint()) <
+                     5 * this->scale() &&
+                 overGame())
+        {
+            this->gameClickStart_ = {};
+            this->dragging_ = false;
+            openOnSteam(title != nullptr ? this->titleGame_ : this->coverGame_,
+                        this);
+        }
     }
 
     // ChattiFlexii: a click on the channel's picture opens the channel on

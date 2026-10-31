@@ -178,12 +178,18 @@ private:
     /// Whose picture and which cover are shown, or being loaded
     QString pictureLogin_;
     QString coverGameId_;
+    /// ChattiFlexii: which game a click on the cover, or on the category
+    /// in the title, opens on Steam
+    QString coverGame_;
+    QString titleGame_;
 
     // states
     QPoint dragStart_{};
     bool dragging_{false};
     /// ChattiFlexii: where a click on the channel's picture began
     QPoint pictureClickStart_;
+    /// ChattiFlexii: where a click on the category began
+    QPoint gameClickStart_;
     bool doubleClicked_{false};
     bool menuVisible_{false};
 
