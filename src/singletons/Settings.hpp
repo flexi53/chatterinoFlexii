@@ -1448,6 +1448,9 @@ public:
     BoolSetting showFollowBrowserButton = {"/ui/buttons/followBrowser", false};
     /// Clipping the stream from the chat window - off until asked for
     BoolSetting showClipButton = {"/ui/buttons/clip", false};
+    /// The kept messages at a click from the input bar - off until asked
+    /// for
+    BoolSetting showSavedButton = {"/ui/buttons/saved", false};
     /// What happens once a clip is made, however it was started - the button,
     /// the split menu or the hotkey
     BoolSetting clipCopyLink = {"/ui/clips/copyLink", true};

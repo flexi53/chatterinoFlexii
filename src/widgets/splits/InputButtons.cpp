@@ -14,8 +14,8 @@ QStringList defaults()
 {
     return {MOD_ASSIST, ALERT_MUTE, AUTO_MESSAGES, TWITCH_ACTIONS,
             CLEAR,      FOCUS,      FOLLOW,        BADGE,
-            SUB_BADGE,  WATCH_STREAK, CLIP,        GIF,
-            EMOTE};
+            SUB_BADGE,  WATCH_STREAK, CLIP,        SAVED,
+            GIF,        EMOTE};
 }
 
 QStringList order()
@@ -76,6 +76,10 @@ QString nameOf(const QString &key)
     if (key == CLIP)
     {
         return QStringLiteral("Clip erstellen");
+    }
+    if (key == SAVED)
+    {
+        return QStringLiteral("Gemerkte Nachrichten (Lesezeichen)");
     }
     if (key == GIF)
     {

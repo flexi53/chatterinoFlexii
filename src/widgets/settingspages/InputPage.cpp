@@ -90,6 +90,10 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
         {
             return &s.showClipButton;
         }
+        if (key == inputbuttons::SAVED)
+        {
+            return &s.showSavedButton;
+        }
         if (key == inputbuttons::GIF)
         {
             return &s.showGifButton;
@@ -172,6 +176,13 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
                    "dasselbe wie Alt+X. Geht nur, solange der Kanal live "
                    "ist.";
         }
+        if (key == inputbuttons::SAVED)
+        {
+            return "Öffnet ein Fenster mit deinen gemerkten Nachrichten - "
+                   "dieselbe Liste wie im Tab „Gemerkt“, nur ohne dorthin "
+                   "zu wechseln. Merken geht per Rechtsklick auf eine "
+                   "Nachricht.";
+        }
         if (key == inputbuttons::GIF)
         {
             return "Öffnet Twitchs GIF-Auswahl: GIFs von GIPHY suchen und in "
@@ -189,7 +200,7 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
     auto *list = new QListWidget;
     list->setSelectionMode(QAbstractItemView::SingleSelection);
     // Room for all of them, so nothing has to be scrolled to
-    list->setFixedHeight(list->fontMetrics().lineSpacing() * 13 + 16);
+    list->setFixedHeight(list->fontMetrics().lineSpacing() * 14 + 16);
 
     auto *up = new QPushButton("Hoch");
     auto *down = new QPushButton("Runter");
@@ -372,6 +383,7 @@ void InputPage::initLayout(GeneralPageView &layout)
             s.showWatchStreakButton.setValue(
                 s.showWatchStreakButton.getDefaultValue());
             s.showClipButton.setValue(s.showClipButton.getDefaultValue());
+            s.showSavedButton.setValue(s.showSavedButton.getDefaultValue());
             s.showFollowBrowserButton.setValue(
                 s.showFollowBrowserButton.getDefaultValue());
             s.inputButtonOrder.setValue(s.inputButtonOrder.getDefaultValue());

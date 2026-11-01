@@ -866,6 +866,8 @@ set(SOURCE_FILES
         widgets/buttons/LabelButton.hpp
         widgets/buttons/PixmapButton.cpp
         widgets/buttons/PixmapButton.hpp
+        widgets/buttons/SavedButton.cpp
+        widgets/buttons/SavedButton.hpp
         widgets/buttons/SignalLabel.cpp
         widgets/buttons/SignalLabel.hpp
         widgets/buttons/SvgButton.cpp

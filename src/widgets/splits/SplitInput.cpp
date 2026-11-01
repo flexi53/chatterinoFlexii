@@ -31,6 +31,7 @@
 #include "widgets/buttons/AutoMessageButton.hpp"
 #include "widgets/buttons/TwitchActionsButton.hpp"
 #include "widgets/buttons/BadgeButton.hpp"
+#include "widgets/buttons/SavedButton.hpp"
 #include "widgets/buttons/SubBadgeButton.hpp"
 #include "widgets/buttons/WatchStreakButton.hpp"
 #include "widgets/buttons/ClearChatButton.hpp"
@@ -263,6 +264,7 @@ void SplitInput::initLayout()
                           &getSettings()->showSubBadgeButton,
                           &getSettings()->showWatchStreakButton,
                           &getSettings()->showClipButton,
+                          &getSettings()->showSavedButton,
                           &getSettings()->showFollowBrowserButton})
     {
         setting->connect(
@@ -376,6 +378,10 @@ void SplitInput::initLayout()
 
         // Whether the tab follows the streamer watched in the browser -
         // one switch for the whole program
+        // The kept messages, without going to their tab
+        this->ui_.savedButton = new SavedButton;
+        this->ui_.savedButton->hide();
+
         this->ui_.followButton = new FollowBrowserButton;
         this->ui_.followButton->hide();
 
@@ -612,6 +618,8 @@ void SplitInput::updateEmoteButton()
     this->ui_.focusButton->setFixedWidth(width);
     this->ui_.followButton->setFixedHeight(height);
     this->ui_.followButton->setFixedWidth(width);
+    this->ui_.savedButton->setFixedHeight(height);
+    this->ui_.savedButton->setFixedWidth(width);
 
     this->ui_.clearButton->setFixedHeight(height);
     this->ui_.clearButton->setFixedWidth(width);
@@ -692,6 +700,10 @@ void SplitInput::arrangeButtons()
         {
             button = this->ui_.clipButton;
         }
+        else if (key == inputbuttons::SAVED)
+        {
+            button = this->ui_.savedButton;
+        }
         else if (key == inputbuttons::GIF)
         {
             button = this->ui_.gifButton;
@@ -716,6 +728,7 @@ void SplitInput::updateInputButtons()
     // Holds for every split, so it stands wherever it is switched on
     this->ui_.followButton->setVisible(
         getSettings()->showFollowBrowserButton);
+    this->ui_.savedButton->setVisible(getSettings()->showSavedButton);
     // These two also depend on moderating the channel
     this->updateModAssistButton();
 }

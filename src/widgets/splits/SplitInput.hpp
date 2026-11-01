@@ -39,6 +39,7 @@ class MessageView;
 class LabelButton;
 class FocusButton;
 class FollowBrowserButton;
+class SavedButton;
 class ClearChatButton;
 class ResizingTextEdit;
 class ChannelView;
@@ -262,6 +263,7 @@ protected:
         FocusButton *focusButton;
         /// ChattiFlexii: switches "dem Browser folgen" for everything
         FollowBrowserButton *followButton;
+        SavedButton *savedButton;
         ClearChatButton *clearButton;
         /// ChattiFlexii: the row they stand in, rearranged when their order
         /// changes
