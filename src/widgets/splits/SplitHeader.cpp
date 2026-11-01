@@ -29,6 +29,7 @@
 #include "singletons/StreamerMode.hpp"
 #include "singletons/Theme.hpp"
 #include "singletons/WindowManager.hpp"
+#include "util/Clipboard.hpp"
 #include "util/FormatTime.hpp"
 #include "util/Helpers.hpp"
 #include "util/LayoutHelper.hpp"
@@ -2295,6 +2296,26 @@ bool SplitHeader::eventFilter(QObject *watched, QEvent *event)
     if (watched == this->channelPicture_)
     {
         auto *mouse = dynamic_cast<QMouseEvent *>(event);
+        // ChattiFlexii: a right click on it offers the channel's address to
+        // copy, instead of the split's own menu
+        const auto channel = this->split_->getChannel();
+        if (event->type() == QEvent::MouseButtonPress && mouse != nullptr &&
+            mouse->button() == Qt::RightButton &&
+            dynamic_cast<TwitchChannel *>(channel.get()) != nullptr)
+        {
+            const auto url = QStringLiteral("https://www.twitch.tv/") +
+                             channel->getName().toLower();
+            auto *menu = new QMenu(this);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            menu->addAction("Kanal-Link kopieren", [url] {
+                crossPlatformCopy(url);
+            });
+            menu->addAction("Kanal auf Twitch öffnen", [url] {
+                QDesktopServices::openUrl(QUrl(url));
+            });
+            menu->popup(mouse->globalPosition().toPoint() + QPoint(0, 4));
+            return true;
+        }
         if (event->type() == QEvent::MouseButtonPress && mouse != nullptr &&
             mouse->button() == Qt::LeftButton)
         {
