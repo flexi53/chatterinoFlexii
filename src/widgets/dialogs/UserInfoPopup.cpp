@@ -655,6 +655,8 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
             vbox.emplace<Label>("").assign(&this->ui_.subageLabel);
             vbox.emplace<Label>("").assign(&this->ui_.formerNamesLabel);
             this->ui_.formerNamesLabel->setVisible(false);
+            vbox.emplace<Label>("").assign(&this->ui_.lastChatLabel);
+            this->ui_.lastChatLabel->setVisible(false);
             // Where they moderate, as the WhoseTheMod plugin knows it
             vbox.emplace<ModChannelsRow>().assign(&this->ui_.modChannels);
         }
@@ -1622,8 +1624,95 @@ void UserInfoPopup::showHistory(HistoryMode mode)
         failed);
 }
 
+void UserInfoPopup::updateLastChat()
+{
+    struct Seen {
+        QString channel;
+        QDateTime at;
+    };
+    std::vector<Seen> seen;
+
+    // Twitch says nobody where else someone chats - what Chatti knows are
+    // the chats open here, with what they had loaded from before
+    const auto here = this->underlyingChannel_->getName();
+    if (!this->userName_.isEmpty())
+    {
+        getApp()->getTwitch()->forEachChannel([&](const ChannelPtr &channel) {
+            if (channel->getName().compare(here, Qt::CaseInsensitive) == 0)
+            {
+                return;
+            }
+            const auto messages = channel->getMessageSnapshot();
+            for (auto it = messages.rbegin(); it != messages.rend(); ++it)
+            {
+                const auto &message = *it;
+                // What they wrote themselves, not what was done to them
+                if (message->flags.hasAny({MessageFlag::System,
+                                           MessageFlag::Timeout,
+                                           MessageFlag::ModerationAction,
+                                           MessageFlag::Whisper}) ||
+                    message->loginName.compare(this->userName_,
+                                               Qt::CaseInsensitive) != 0)
+                {
+                    continue;
+                }
+                auto at = message->serverReceivedTime;
+                if (!at.isValid())
+                {
+                    at = QDateTime(QDate::currentDate(), message->parseTime);
+                }
+                seen.push_back({channel->getName(), at.toLocalTime()});
+                return;
+            }
+        });
+    }
+
+    if (seen.empty())
+    {
+        this->ui_.lastChatLabel->setVisible(false);
+        return;
+    }
+    std::ranges::sort(seen, [](const Seen &a, const Seen &b) {
+        return a.at > b.at;
+    });
+
+    const auto ago = [](const QDateTime &at) {
+        const auto secs = std::max<qint64>(
+            0, at.secsTo(QDateTime::currentDateTime()));
+        if (secs < 60)
+        {
+            return u"gerade eben"_s;
+        }
+        if (secs < 3600)
+        {
+            return u"vor %1 Min."_s.arg(secs / 60);
+        }
+        if (secs < 86400)
+        {
+            return u"vor %1 Std."_s.arg(secs / 3600);
+        }
+        return u"vor %1 Tg."_s.arg(secs / 86400);
+    };
+
+    this->ui_.lastChatLabel->setText(u"Zuletzt in #%1, %2"_s.arg(
+        seen.front().channel, ago(seen.front().at)));
+    QStringList lines;
+    for (const auto &one : seen)
+    {
+        lines.append(u"#%1 - %2 (%3)"_s.arg(one.channel, ago(one.at),
+                                            one.at.toString(u"dd.MM. HH:mm"_s)));
+    }
+    this->ui_.lastChatLabel->setToolTip(
+        u"Wo sie zuletzt geschrieben haben - nur die Chats, die hier offen "
+        u"sind:\n"_s +
+        lines.join(u"\n"_s));
+    this->ui_.lastChatLabel->setVisible(true);
+}
+
 void UserInfoPopup::updateLatestMessages()
 {
+    this->updateLastChat();
+
     auto filteredChannel =
         filterMessages(this->userName_, this->underlyingChannel_);
     this->ui_.latestMessages->setChannel(filteredChannel);

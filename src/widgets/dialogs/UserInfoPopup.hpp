@@ -81,6 +81,9 @@ private:
     void installEvents();
     void updateUserData();
     void updateLatestMessages();
+    /// ChattiFlexii: in which of the other chats open here they wrote
+    /// last
+    void updateLastChat();
     void updateNotes();
     /// ChattiFlexii, Twitch-Extras: what the list at the bottom shows - what
     /// was seen here, what Twitch keeps for the moderators, or the notes
@@ -156,6 +159,7 @@ private:
         Label *subageLabel = nullptr;
         /// ChattiFlexii: the names they went by before, if any
         Label *formerNamesLabel = nullptr;
+        Label *lastChatLabel = nullptr;
         ModChannelsRow *modChannels = nullptr;
 
         LiveIndicator *liveIndicator = nullptr;
