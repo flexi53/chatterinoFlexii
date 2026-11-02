@@ -657,6 +657,8 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
             this->ui_.formerNamesLabel->setVisible(false);
             vbox.emplace<Label>("").assign(&this->ui_.lastChatLabel);
             this->ui_.lastChatLabel->setVisible(false);
+            vbox.emplace<Label>("").assign(&this->ui_.modRecordLabel);
+            this->ui_.modRecordLabel->setVisible(false);
             // Where they moderate, as the WhoseTheMod plugin knows it
             vbox.emplace<ModChannelsRow>().assign(&this->ui_.modChannels);
         }
@@ -1821,6 +1823,47 @@ void UserInfoPopup::updateUserData()
         this->ui_.createdDateLabel->setMouseTracking(true);
         this->ui_.userIDLabel->setText(TEXT_USER_ID % user.id);
         this->ui_.userIDLabel->setProperty("copy-text", user.id);
+
+        // ChattiFlexii: how often moderators acted on them here, as Twitch's
+        // own mod card counts it - with the login under Twitch-Extras
+        this->ui_.modRecordLabel->setVisible(false);
+        auto *twitchHere =
+            dynamic_cast<TwitchChannel *>(this->underlyingChannel_.get());
+        if (twitchHere != nullptr && twitchHere->hasModRights() &&
+            modgql::currentLogin() && !twitchHere->roomId().isEmpty())
+        {
+            modgql::modRecord(
+                twitchHere->roomId(), user.id,
+                [this, hack](const modgql::ModRecord &record) {
+                    if (!hack.lock())
+                    {
+                        return;
+                    }
+                    auto text = u"Timeouts: %1 · Bans: %2"_s.arg(record.timeouts)
+                                    .arg(record.bans);
+                    if (record.warnings > 0)
+                    {
+                        text += u" · Verwarnt: %1"_s.arg(record.warnings);
+                    }
+                    this->ui_.modRecordLabel->setText(text);
+                    QString tip = u"Wie oft Mods hier eingegriffen haben, "
+                                  u"gezählt von Twitch."_s;
+                    if (record.last.isValid())
+                    {
+                        const auto kind =
+                            record.lastType.contains(u"TIMEOUT")
+                                ? u"Timeout"_s
+                            : record.lastType.contains(u"BAN") ? u"Bann"_s
+                                                               : u"Verwarnung"_s;
+                        tip += u"\nZuletzt: %1 am %2"_s.arg(
+                            kind, record.last.toLocalTime().toString(
+                                      u"dd.MM.yyyy HH:mm"_s));
+                    }
+                    this->ui_.modRecordLabel->setToolTip(tip);
+                    this->ui_.modRecordLabel->setVisible(true);
+                },
+                [](const QString &) {});
+        }
 
         // ChattiFlexii: the names they went by, from logs.zonian.dev
         namehistory::fetch(

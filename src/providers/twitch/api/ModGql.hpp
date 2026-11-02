@@ -246,6 +246,21 @@ void modActions(const QString &channelId, const QString &cursor,
                     onPage,
                 Failed onError);
 
+/// ChattiFlexii: how often moderators acted on someone in a channel, as
+/// Twitch's own mod card counts it - over all the time it keeps
+struct ModRecord {
+    int timeouts = 0;
+    int bans = 0;
+    int warnings = 0;
+    /// The latest of them, and what it was
+    QDateTime last;
+    QString lastType;
+};
+/// Counts what moderators did to @a targetId in @a channelId. Only for
+/// moderators of the channel.
+void modRecord(const QString &channelId, const QString &targetId,
+               std::function<void(ModRecord)> onRecord, Failed onError);
+
 void modLogMessages(const QString &channelId, const QString &senderId,
                     std::function<void(std::vector<ModLogMessage>)> onMessages,
                     Failed onError);

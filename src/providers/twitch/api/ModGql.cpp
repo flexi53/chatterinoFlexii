@@ -1161,6 +1161,116 @@ void cancelRaid(const QString &channelId, Done onDone, Failed onError)
            "cancelRaid", false, std::move(onDone), std::move(onError));
 }
 
+namespace {
+
+/// One page of what was done to someone, then the next, up to a limit -
+/// someone with hundreds of timeouts needs no exact count
+void modRecordPage(const QString &channelId, const QString &targetId,
+                   const QString &cursor, int pagesLeft, ModRecord record,
+                   std::function<void(ModRecord)> onRecord, Failed onError)
+{
+    static const auto *query = R"(
+        query ChattiModRecord($channelID: ID!, $targetID: ID!, $after: Cursor) {
+            viewerCardModLogs(channelID: $channelID, targetID: $targetID) {
+                targetedActions(first: 100, after: $after) {
+                    ... on ModLogsTargetedActionsConnection {
+                        edges { cursor node { type timestamp } }
+                        pageInfo { hasNextPage }
+                    }
+                }
+            }
+        }
+    )";
+    QJsonObject variables{{"channelID", channelId}, {"targetID", targetId}};
+    if (!cursor.isEmpty())
+    {
+        variables.insert("after", cursor);
+    }
+    gqlRequest({{"query", query}, {"variables", variables}}, true)
+        .onSuccess([channelId, targetId, pagesLeft, record, onRecord,
+                    onError](const NetworkResult &result) mutable {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onError(explain(error));
+                return;
+            }
+            const auto actions = answer.value("data")
+                                     .toObject()
+                                     .value("viewerCardModLogs")
+                                     .toObject()
+                                     .value("targetedActions")
+                                     .toObject();
+            QString next;
+            for (const auto &value : actions.value("edges").toArray())
+            {
+                const auto edge = value.toObject();
+                const auto node = edge.value("node").toObject();
+                next = edge.value("cursor").toString();
+                // Twitch does not say its names for the kinds, so they are
+                // told apart by what they contain - an UN... takes one back
+                const auto type = node.value("type").toString().toUpper();
+                if (type.startsWith(u"UN"))
+                {
+                    continue;
+                }
+                if (type.contains(u"TIMEOUT"))
+                {
+                    record.timeouts++;
+                }
+                else if (type.contains(u"BAN"))
+                {
+                    record.bans++;
+                }
+                else if (type.contains(u"WARN"))
+                {
+                    record.warnings++;
+                }
+                else
+                {
+                    continue;
+                }
+                const auto at = QDateTime::fromString(
+                    node.value("timestamp").toString(), Qt::ISODateWithMs);
+                if (at.isValid() && (!record.last.isValid() || at > record.last))
+                {
+                    record.last = at;
+                    record.lastType = type;
+                }
+            }
+            const bool more = actions.value("pageInfo")
+                                  .toObject()
+                                  .value("hasNextPage")
+                                  .toBool();
+            if (more && !next.isEmpty() && pagesLeft > 1)
+            {
+                modRecordPage(channelId, targetId, next, pagesLeft - 1, record,
+                              std::move(onRecord), std::move(onError));
+                return;
+            }
+            onRecord(record);
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+}  // namespace
+
+void modRecord(const QString &channelId, const QString &targetId,
+               std::function<void(ModRecord)> onRecord, Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    modRecordPage(channelId, targetId, {}, 5, {}, std::move(onRecord),
+                  std::move(onError));
+}
+
 void modLogMessages(const QString &channelId, const QString &senderId,
                     std::function<void(std::vector<ModLogMessage>)> onMessages,
                     Failed onError)

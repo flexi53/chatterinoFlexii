@@ -160,6 +160,7 @@ private:
         /// ChattiFlexii: the names they went by before, if any
         Label *formerNamesLabel = nullptr;
         Label *lastChatLabel = nullptr;
+        Label *modRecordLabel = nullptr;
         ModChannelsRow *modChannels = nullptr;
 
         LiveIndicator *liveIndicator = nullptr;
