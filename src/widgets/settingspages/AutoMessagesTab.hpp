@@ -75,6 +75,11 @@ private:
     QDoubleSpinBox *delayMin_{};
     QDoubleSpinBox *delayMax_{};
     QSpinBox *cooldown_{};
+    /// ChattiFlexii: the answer several times in a row
+    QCheckBox *repeatOn_{};
+    QSpinBox *repeat_{};
+    QDoubleSpinBox *repeatGap_{};
+    QWidget *repeatRow_{};
     QLineEdit *testText_{};
     QSpinBox *testCount_{};
     QLabel *testResult_{};

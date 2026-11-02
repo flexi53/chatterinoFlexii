@@ -31,6 +31,8 @@ public:
         Resub,
         Gift,
         Raid,
+        /// ChattiFlexii: an ad break starts in the channel
+        Ad,
     };
 
     struct Rule {
@@ -61,6 +63,10 @@ public:
         double delayMax = 3.0;
         /// Seconds before the same rule answers again in the same channel
         int cooldown = 10;
+        /// How often the answer goes out in a row, 1 for once - and the
+        /// seconds between one and the next
+        int repeat = 1;
+        double repeatGap = 3.0;
     };
 
     struct Event {

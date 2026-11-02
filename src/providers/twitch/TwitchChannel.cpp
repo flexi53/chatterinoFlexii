@@ -5,6 +5,7 @@
 #include "providers/twitch/TwitchChannel.hpp"
 
 #include "Application.hpp"
+#include "controllers/automessages/AutoMessages.hpp"
 #include "common/Common.hpp"
 #include "common/Env.hpp"
 #include "common/Literals.hpp"
@@ -2945,6 +2946,11 @@ void TwitchChannel::takeAdBreak()
 {
     this->adBreakStartedAt_ = QDateTime::currentDateTime();
     this->adBreakStarted.invoke();
+    // ChattiFlexii: Autonachrichten can say something then - !prime, say
+    AutoMessages::instance().onEvent({
+        .kind = AutoMessages::Kind::Ad,
+        .channel = this->getName(),
+    });
 }
 
 void TwitchChannel::takeRaid(const PubSubRaid &raid)

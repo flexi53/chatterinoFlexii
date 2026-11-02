@@ -3441,3 +3441,27 @@ TEST(FlexiiAutoMessages, RulesSurviveSaving)
     EXPECT_DOUBLE_EQ(back[0].delayMax, 3);
     EXPECT_EQ(back[0].cooldown, 30);
 }
+
+TEST(FlexiiAutoMessages, AnAdAnswerCanGoOutSeveralTimes)
+{
+    auto rule = autoRule(AutoMessages::Kind::Ad, 1, "!prime");
+    rule.repeat = 3;
+    rule.repeatGap = 4;
+    const auto back = AutoMessages::read(AutoMessages::write({rule}));
+    ASSERT_EQ(back.size(), 1);
+    EXPECT_EQ(back[0].kind, AutoMessages::Kind::Ad);
+    EXPECT_EQ(back[0].repeat, 3);
+    EXPECT_DOUBLE_EQ(back[0].repeatGap, 4);
+
+    // Rules from before the repeat was there go out once
+    const auto old = AutoMessages::read(
+        R"([{"kind":"raid","replies":["hi"],"minCount":1}])");
+    ASSERT_EQ(old.size(), 1);
+    EXPECT_EQ(old[0].repeat, 1);
+
+    // An ad starting is answered in its channel like any other event
+    const auto picked = AutoMessages::pick(
+        back, {.kind = AutoMessages::Kind::Ad, .channel = "zarbex"}, {},
+        QDateTime::currentDateTimeUtc());
+    EXPECT_TRUE(picked.has_value());
+}

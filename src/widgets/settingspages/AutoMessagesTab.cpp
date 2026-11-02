@@ -31,8 +31,8 @@ namespace {
 
 using Kind = AutoMessages::Kind;
 
-const std::vector<Kind> KINDS{Kind::Gift, Kind::Sub, Kind::Resub, Kind::Raid,
-                              Kind::Chat};
+const std::vector<Kind> KINDS{Kind::Gift, Kind::Sub,  Kind::Resub,
+                              Kind::Raid, Kind::Chat, Kind::Ad};
 
 /// One line in the list: on or off, what, where, the first answer
 QString titleOf(const AutoMessages::Rule &rule)
@@ -57,8 +57,12 @@ QString titleOf(const AutoMessages::Rule &rule)
     }
     const auto where =
         rule.channel.isEmpty() ? QStringLiteral("alle Kanäle") : rule.channel;
-    const auto first = rule.replies.isEmpty() ? QStringLiteral("(keine Antwort)")
-                                              : rule.replies.first();
+    auto first = rule.replies.isEmpty() ? QStringLiteral("(keine Antwort)")
+                                        : rule.replies.first();
+    if (rule.repeat > 1)
+    {
+        first += QStringLiteral(" (%1×)").arg(rule.repeat);
+    }
     return QStringLiteral("%1 · %2 → %3").arg(what, where, first);
 }
 
@@ -341,6 +345,35 @@ AutoMessagesTab::AutoMessagesTab()
         "So lange antwortet diese Regel im selben Kanal nicht noch einmal.");
     form->addRow("Cooldown", this->cooldown_);
 
+    {
+        this->repeatOn_ = new QCheckBox("Mehrmals hintereinander senden");
+        this->repeatOn_->setToolTip(
+            "Schickt dieselbe Antwort mehrmals nacheinander - etwa !prime "
+            "bei jeder Werbung ein paarmal.");
+        form->addRow("Wiederholen", this->repeatOn_);
+
+        this->repeatRow_ = new QWidget;
+        auto *box = new QHBoxLayout(this->repeatRow_);
+        box->setContentsMargins(0, 0, 0, 0);
+        this->repeat_ = new QSpinBox;
+        this->repeat_->setRange(2, 20);
+        this->repeat_->setSuffix(" mal");
+        this->repeatGap_ = new QDoubleSpinBox;
+        this->repeatGap_->setRange(2, 600);
+        this->repeatGap_->setDecimals(1);
+        this->repeatGap_->setSingleStep(0.5);
+        this->repeatGap_->setSuffix(" s");
+        box->addWidget(new QLabel("insgesamt"));
+        box->addWidget(this->repeat_);
+        box->addWidget(new QLabel("im Abstand von"));
+        box->addWidget(this->repeatGap_);
+        box->addStretch(1);
+        this->repeatRow_->setToolTip(
+            "Wie oft die Antwort insgesamt rausgeht, und wie lange zwischen "
+            "zweien gewartet wird - mindestens 2 Sekunden.");
+        form->addRow("", this->repeatRow_);
+    }
+
     // Test: what would be said, nothing is sent
     addHeading(editor, "Testen");
     addText(editor, "Zeigt, was gesendet würde - es geht nichts in den Chat.",
@@ -418,6 +451,15 @@ AutoMessagesTab::AutoMessagesTab()
     QObject::connect(this->delayMax_, &QDoubleSpinBox::valueChanged, this,
                      changed);
     QObject::connect(this->cooldown_, &QSpinBox::valueChanged, this, changed);
+    QObject::connect(this->repeatOn_, &QCheckBox::toggled, this,
+                     [this, changed] {
+                         this->repeatRow_->setEnabled(
+                             this->repeatOn_->isChecked());
+                         changed();
+                     });
+    QObject::connect(this->repeat_, &QSpinBox::valueChanged, this, changed);
+    QObject::connect(this->repeatGap_, &QDoubleSpinBox::valueChanged, this,
+                     changed);
 
     this->saveTimer_ = new QTimer(this);
     this->saveTimer_->setSingleShot(true);
@@ -485,6 +527,10 @@ void AutoMessagesTab::showRule()
     this->delayMin_->setValue(rule.delayMin);
     this->delayMax_->setValue(rule.delayMax);
     this->cooldown_->setValue(rule.cooldown);
+    this->repeatOn_->setChecked(rule.repeat > 1);
+    this->repeat_->setValue(std::max(2, rule.repeat));
+    this->repeatGap_->setValue(std::max(2.0, rule.repeatGap));
+    this->repeatRow_->setEnabled(rule.repeat > 1);
     this->filling_ = false;
 
     const bool chat = rule.kind == Kind::Chat;
@@ -634,6 +680,8 @@ void AutoMessagesTab::takeFields()
     rule.delayMin = this->delayMin_->value();
     rule.delayMax = this->delayMax_->value();
     rule.cooldown = this->cooldown_->value();
+    rule.repeat = this->repeatOn_->isChecked() ? this->repeat_->value() : 1;
+    rule.repeatGap = this->repeatGap_->value();
 
     // The line in the list follows, without rebuilding it (that would take
     // the focus out of the field being typed in)

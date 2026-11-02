@@ -33,7 +33,10 @@ using namespace chatterino;
 /// together than this - so a gift train cannot turn into a wall of text
 constexpr int MIN_GAP_MS = 2000;
 
-const QStringList KIND_KEYS{"chat", "sub", "resub", "gift", "raid"};
+/// The most times one answer goes out in a row
+constexpr int MOST_REPEATS = 20;
+
+const QStringList KIND_KEYS{"chat", "sub", "resub", "gift", "raid", "ad"};
 
 QString keyOf(AutoMessages::Kind kind)
 {
@@ -138,28 +141,38 @@ void AutoMessages::onEvent(const Event &event)
         return;
     }
 
-    // Counted from now, so the waiting time cannot let a second one through
-    this->lastFired_[cooldownKey(*index, channel)] = now;
-    this->lastSent_[channel] = now;
-
     const auto low = std::max(0.0, std::min(rule.delayMin, rule.delayMax));
     const auto high = std::max(low, std::max(rule.delayMin, rule.delayMax));
     const auto delayMs = static_cast<int>(
         (low + QRandomGenerator::global()->generateDouble() * (high - low)) *
         1000);
+    // ChattiFlexii: the same answer several times in a row, never closer
+    // together than the gap every channel keeps anyway
+    const auto times = std::clamp(rule.repeat, 1, MOST_REPEATS);
+    const auto gapMs = std::max(MIN_GAP_MS,
+                                static_cast<int>(rule.repeatGap * 1000));
 
-    QTimer::singleShot(delayMs, [channel, reply] {
-        // Switched off or logged out in the meantime: say nothing
-        if (!advanced::unlocked() || !isOn(channel))
-        {
-            return;
-        }
-        auto target = getApp()->getTwitch()->getChannelOrEmpty(channel);
-        if (auto *twitch = dynamic_cast<TwitchChannel *>(target.get()))
-        {
-            twitch->sendMessage(reply);
-        }
-    });
+    // Counted from now, so the waiting time cannot let a second one through
+    // - and the channel stays quiet until the last of a row has gone out
+    this->lastFired_[cooldownKey(*index, channel)] = now;
+    this->lastSent_[channel] = now.addMSecs(qint64(delayMs) +
+                                            qint64(times - 1) * gapMs);
+
+    for (int i = 0; i < times; i++)
+    {
+        QTimer::singleShot(delayMs + i * gapMs, [channel, reply] {
+            // Switched off or logged out in the meantime: say nothing
+            if (!advanced::unlocked() || !isOn(channel))
+            {
+                return;
+            }
+            auto target = getApp()->getTwitch()->getChannelOrEmpty(channel);
+            if (auto *twitch = dynamic_cast<TwitchChannel *>(target.get()))
+            {
+                twitch->sendMessage(reply);
+            }
+        });
+    }
 }
 
 QStringList AutoMessages::onChannels()
@@ -291,6 +304,8 @@ std::vector<AutoMessages::Rule> AutoMessages::read(const QString &json)
         rule.delayMin = std::max(0.0, o.value("delayMin").toDouble(0.5));
         rule.delayMax = std::max(0.0, o.value("delayMax").toDouble(3.0));
         rule.cooldown = std::max(0, o.value("cooldown").toInt(10));
+        rule.repeat = std::clamp(o.value("repeat").toInt(1), 1, MOST_REPEATS);
+        rule.repeatGap = std::max(0.0, o.value("repeatGap").toDouble(3.0));
         rules.push_back(rule);
     }
     return rules;
@@ -316,6 +331,8 @@ QString AutoMessages::write(const std::vector<Rule> &rules)
             {"delayMin", rule.delayMin},
             {"delayMax", rule.delayMax},
             {"cooldown", rule.cooldown},
+            {"repeat", rule.repeat},
+            {"repeatGap", rule.repeatGap},
         };
         if (!rule.text.trimmed().isEmpty())
         {
@@ -543,6 +560,8 @@ QString AutoMessages::nameOf(Kind kind)
             return QStringLiteral("Sub-Gifts");
         case Kind::Raid:
             return QStringLiteral("Raid");
+        case Kind::Ad:
+            return QStringLiteral("Werbung startet");
     }
     return {};
 }
