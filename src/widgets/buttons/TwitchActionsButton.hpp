@@ -7,6 +7,7 @@
 #include "widgets/buttons/Button.hpp"
 
 #include <pajlada/signals/signalholder.hpp>
+#include <QPixmap>
 #include <QSize>
 #include <QString>
 #include <QTimer>
@@ -46,8 +47,20 @@ private:
     /// Makes room for the number, or takes it back
     void fitWidth();
 
+    /// Shows the channel's own picture for its points instead of the coin,
+    /// none for Twitch's
+    void setIcon(const QString &url);
+    /// Twitch's own coin, filling @a coin
+    void paintCoin(QPainter &painter, const QRectF &coin,
+                   const QColor &color) const;
+
     QString channel_;
     std::optional<qint64> balance_;
+    /// The channel's points picture, and where it came from
+    QString iconUrl_;
+    QPixmap icon_;
+    /// What the channel calls its points, empty for Kanalpunkte
+    QString pointsName_;
     bool loggedIn_ = false;
     QSize baseSize_;
     QTimer refresh_;

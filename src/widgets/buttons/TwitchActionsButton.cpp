@@ -4,6 +4,8 @@
 
 #include "widgets/buttons/TwitchActionsButton.hpp"
 
+#include "common/network/NetworkRequest.hpp"
+#include "common/network/NetworkResult.hpp"
 #include "providers/twitch/api/ModGql.hpp"
 #include "singletons/Theme.hpp"
 
@@ -85,6 +87,8 @@ void TwitchActionsButton::setChannel(const QString &channelLogin)
     }
     this->channel_ = channel;
     this->balance_.reset();
+    this->pointsName_.clear();
+    this->setIcon({});
     this->refreshTooltip();
     this->fitWidth();
     this->update();
@@ -112,11 +116,48 @@ void TwitchActionsButton::fetch()
         return;
     }
     this->refresh_.start();
-    // The answer comes back through balanceChanged; a channel without
+    // The balance comes back through balanceChanged; a channel without
     // points just leaves the coin alone
+    QPointer<TwitchActionsButton> self(this);
     modgql::channelPoints(
-        this->channel_, [](const modgql::ChannelPoints &) {},
+        this->channel_,
+        [self, channel = this->channel_](const modgql::ChannelPoints &points) {
+            if (self && self->channel_ == channel)
+            {
+                self->setIcon(points.iconUrl);
+                self->pointsName_ = points.name;
+                self->refreshTooltip();
+            }
+        },
         [](const QString &) {});
+}
+
+void TwitchActionsButton::setIcon(const QString &url)
+{
+    if (url == this->iconUrl_)
+    {
+        return;
+    }
+    this->iconUrl_ = url;
+    this->icon_ = {};
+    this->update();
+    if (url.isEmpty())
+    {
+        return;
+    }
+
+    NetworkRequest(url, NetworkRequestType::Get)
+        .cache()
+        .caller(this)
+        .onSuccess([this, url](const NetworkResult &result) {
+            QPixmap icon;
+            if (url == this->iconUrl_ && icon.loadFromData(result.getData()))
+            {
+                this->icon_ = icon;
+                this->update();
+            }
+        })
+        .execute();
 }
 
 void TwitchActionsButton::refreshTooltip()
@@ -131,9 +172,10 @@ void TwitchActionsButton::refreshTooltip()
     if (this->balance_)
     {
         this->setToolTip(
-            QStringLiteral("%1 Kanalpunkte in #%2 - klicken für die "
-                           "Belohnungen")
+            QStringLiteral("%1 %2 in #%3 - klicken für die Belohnungen")
                 .arg(QLocale(QLocale::German).toString(*this->balance_),
+                     this->pointsName_.isEmpty() ? QStringLiteral("Kanalpunkte")
+                                                 : this->pointsName_,
                      this->channel_));
         return;
     }
@@ -209,19 +251,20 @@ void TwitchActionsButton::paintContent(QPainter &painter)
         coin.moveCenter(whole.center());
     }
 
-    // Twitch's coin: a ring with a notch, so it reads as the points one
-    QPen pen(coinColor);
-    pen.setWidthF(1.6 * scale);
-    pen.setCapStyle(Qt::RoundCap);
-    painter.setPen(pen);
-    painter.setBrush(Qt::NoBrush);
-    const auto inset = coin.width() * 0.08;
-    const auto ring = coin.adjusted(inset, inset, -inset, -inset);
-    painter.drawArc(ring, 120 * 16, 300 * 16);
-    painter.setBrush(coinColor);
-    painter.setPen(Qt::NoPen);
-    const auto dot = ring.width() * 0.16;
-    painter.drawEllipse(ring.center(), dot, dot);
+    // The channel's own picture for its points, where it has one
+    if (!this->icon_.isNull())
+    {
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        const auto size =
+            this->icon_.size().scaled(coin.size().toSize(), Qt::KeepAspectRatio);
+        QRectF at(QPointF(), size);
+        at.moveCenter(coin.center());
+        painter.drawPixmap(at, this->icon_, QRectF(this->icon_.rect()));
+    }
+    else
+    {
+        this->paintCoin(painter, coin, coinColor);
+    }
 
     if (this->balance_)
     {
@@ -235,6 +278,24 @@ void TwitchActionsButton::paintContent(QPainter &painter)
                          Qt::AlignVCenter | Qt::AlignLeft | Qt::TextDontClip,
                          pointsText(*this->balance_));
     }
+}
+
+void TwitchActionsButton::paintCoin(QPainter &painter, const QRectF &coin,
+                                    const QColor &color) const
+{
+    // Twitch's coin: a ring with a notch, so it reads as the points one
+    QPen pen(color);
+    pen.setWidthF(1.6 * this->scale());
+    pen.setCapStyle(Qt::RoundCap);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    const auto inset = coin.width() * 0.08;
+    const auto ring = coin.adjusted(inset, inset, -inset, -inset);
+    painter.drawArc(ring, 120 * 16, 300 * 16);
+    painter.setBrush(color);
+    painter.setPen(Qt::NoPen);
+    const auto dot = ring.width() * 0.16;
+    painter.drawEllipse(ring.center(), dot, dot);
 }
 
 }  // namespace chatterino

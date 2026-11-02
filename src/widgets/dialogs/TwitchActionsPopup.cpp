@@ -112,7 +112,8 @@ void drawCoin(QPainter &painter, const QRectF &box, const QColor &color)
 class RewardTile : public QWidget
 {
 public:
-    RewardTile(modgql::Reward reward, bool affordable, QWidget *parent)
+    RewardTile(modgql::Reward reward, bool affordable, const QString &iconUrl,
+               QWidget *parent)
         : QWidget(parent)
         , reward_(std::move(reward))
         , usable_(affordable)
@@ -131,6 +132,20 @@ public:
             tip += QStringLiteral("\n\nDafür reichen die Punkte nicht.");
         }
         this->setToolTip(tip);
+
+        // The channel's own points picture beside the price, where it has
+        // one
+        if (!iconUrl.isEmpty())
+        {
+            QPointer<RewardTile> self(this);
+            webbadges::picture(iconUrl, this, [self](const QPixmap &icon) {
+                if (self)
+                {
+                    self->icon_ = icon;
+                    self->update();
+                }
+            });
+        }
 
         if (!this->reward_.imageUrl.isEmpty())
         {
@@ -212,7 +227,18 @@ protected:
         painter.drawRoundedRect(pill, 9, 9);
         const QRectF coin(pill.left() + 7, pill.center().y() - coinSide / 2,
                           coinSide, coinSide);
-        drawCoin(painter, coin, Qt::white);
+        if (!this->icon_.isNull())
+        {
+            const auto size = this->icon_.size().scaled(coin.size().toSize(),
+                                                        Qt::KeepAspectRatio);
+            QRectF at(QPointF(), size);
+            at.moveCenter(coin.center());
+            painter.drawPixmap(at, this->icon_, QRectF(this->icon_.rect()));
+        }
+        else
+        {
+            drawCoin(painter, coin, Qt::white);
+        }
         painter.setPen(Qt::white);
         painter.drawText(QRectF(coin.right() + 4, pill.top(),
                                 pill.right() - coin.right() - 4, pill.height()),
@@ -251,6 +277,7 @@ private:
     bool usable_ = true;
     bool hovered_ = false;
     QPixmap picture_;
+    QPixmap icon_;
 };
 
 QLabel *mutedLabel(const QString &text = {})
@@ -868,6 +895,9 @@ void TwitchActionsPopup::showPoints(const modgql::ChannelPoints &channelPoints)
     }
     this->balance_ = channelPoints.balance;
     this->balanceLabel_->setText(points(channelPoints.balance));
+    this->balanceCaption_->setText(channelPoints.name.isEmpty()
+                                       ? QStringLiteral("Kanalpunkte")
+                                       : channelPoints.name);
 
     while (auto *item = this->rewardGrid_->takeAt(0))
     {
@@ -886,8 +916,9 @@ void TwitchActionsPopup::showPoints(const modgql::ChannelPoints &channelPoints)
         {
             continue;
         }
-        auto *tile = new RewardTile(
-            reward, channelPoints.balance >= reward.cost, nullptr);
+        auto *tile =
+            new RewardTile(reward, channelPoints.balance >= reward.cost,
+                           channelPoints.iconUrl, nullptr);
         tile->onClick = [this, reward] {
             this->redeem(reward);
         };

@@ -78,6 +78,12 @@ struct SubEmote {
 struct ChannelPoints {
     QString channelId;
     qint64 balance = 0;
+    /// The channel's own picture for its points, empty where it keeps
+    /// Twitch's coin
+    QString iconUrl;
+    /// What the channel calls its points - "Papapoints", say - empty
+    /// where they are just Kanalpunkte
+    QString name;
     std::vector<Reward> rewards;
 };
 

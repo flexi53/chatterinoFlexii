@@ -791,6 +791,10 @@ void channelPoints(const QString &channelLogin,
                                  .toObject()
                                  .value("balance")
                                  .toInteger();
+            points.name = settings.value("name").toString();
+            const auto icon = settings.value("image").toObject();
+            points.iconUrl = icon.value("url4x").toString(
+                icon.value("url2x").toString(icon.value("url").toString()));
             for (const auto &value : settings.value("customRewards").toArray())
             {
                 const auto reward = value.toObject();
