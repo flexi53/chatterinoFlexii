@@ -760,6 +760,13 @@ void LookPage::buildSplitsTab(GeneralPageView &layout)
                      "„Jetzt“ und „Abbrechen“.")
         ->addKeywords({"raid", "banner"})
         ->addTo(layout);
+    SettingWidget::checkbox("Kanalziele zeigen", s.showGoalBanner)
+        ->setTooltip("Zeigt die Ziele, die der Kanal gesetzt hat - Subs oder "
+                     "Follower - mit einem Balken, wie weit sie sind, wie "
+                     "auf twitch.tv über dem Chat. „Ausblenden“ im Banner "
+                     "lässt sie weg, bis der Kanal ein neues Ziel setzt.")
+        ->addKeywords({"ziel", "goal", "sub", "follower", "banner"})
+        ->addTo(layout);
     SettingWidget::checkbox("Werbung zeigen", s.showAdBanner)
         ->setTooltip("Zeigt Mods, wenn im Kanal gerade Werbung startet - "
                      "die Zuschauer sehen dann gerade Werbung. Nach 30 "
@@ -805,6 +812,8 @@ void LookPage::buildSplitsTab(GeneralPageView &layout)
                               s.showAutoModBanner.getDefaultValue());
                           s.showAdBanner.setValue(
                               s.showAdBanner.getDefaultValue());
+                          s.showGoalBanner.setValue(
+                              s.showGoalBanner.getDefaultValue());
                           s.bannerBorder.setValue(
                               s.bannerBorder.getDefaultValue());
                           s.bannerBorderColor.setValue(

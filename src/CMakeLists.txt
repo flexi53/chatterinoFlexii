@@ -576,6 +576,8 @@ set(SOURCE_FILES
         providers/twitch/TwitchUser.hpp
         providers/twitch/TwitchUsers.cpp
         providers/twitch/TwitchUsers.hpp
+        providers/twitch/ChannelGoals.cpp
+        providers/twitch/ChannelGoals.hpp
         providers/twitch/TwitchWebBadges.cpp
         providers/twitch/TwitchWebBadges.hpp
         providers/twitch/UserColor.cpp
@@ -1144,6 +1146,8 @@ set(SOURCE_FILES
         widgets/splits/RaidBannerWidget.hpp
         widgets/splits/AdBannerWidget.cpp
         widgets/splits/AdBannerWidget.hpp
+        widgets/splits/GoalBannerWidget.cpp
+        widgets/splits/GoalBannerWidget.hpp
         widgets/splits/SendWaitBar.cpp
         widgets/splits/SendWaitBar.hpp
         widgets/splits/Split.cpp

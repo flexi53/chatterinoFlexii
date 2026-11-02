@@ -42,6 +42,7 @@
 #include "widgets/splits/HypeTrainBannerWidget.hpp"
 #include "widgets/splits/AutoModBannerWidget.hpp"
 #include "widgets/splits/AdBannerWidget.hpp"
+#include "widgets/splits/GoalBannerWidget.hpp"
 #include "widgets/splits/RaidBannerWidget.hpp"
 #include "widgets/splits/VoteBannerWidget.hpp"
 #include "widgets/splits/SplitContainer.hpp"
@@ -146,6 +147,7 @@ Split::Split(QWidget *parent)
     , raidBanner_(new RaidBannerWidget(this))
     , autoModBanner_(new AutoModBannerWidget(this))
     , adBanner_(new AdBannerWidget(this))
+    , goalBanner_(new GoalBannerWidget(this))
     , view_(new ChannelView(this, this, ChannelView::Context::None,
                             getSettings()->scrollbackSplitLimit))
     , input_(new SplitInput(this))
@@ -177,6 +179,7 @@ Split::Split(QWidget *parent)
     banners->addWidget(this->raidBanner_);
     banners->addWidget(this->adBanner_);
     banners->addWidget(this->autoModBanner_);
+    banners->addWidget(this->goalBanner_);
     banners->addStretch(1);
     this->bannerBox_ = banners;
     // The room on the right follows the scrollbar coming and going
@@ -191,6 +194,7 @@ Split::Split(QWidget *parent)
         this->raidBanner_->update();
         this->adBanner_->update();
         this->autoModBanner_->update();
+        this->goalBanner_->update();
     };
     this->signalHolder_.managedConnect(this->focused, repaintBanners);
     this->signalHolder_.managedConnect(this->focusLost, repaintBanners);
@@ -212,6 +216,10 @@ Split::Split(QWidget *parent)
                                            this->layoutBanners();
                                        });
     this->signalHolder_.managedConnect(this->adBanner_->visibilityChanged,
+                                       [this] {
+                                           this->layoutBanners();
+                                       });
+    this->signalHolder_.managedConnect(this->goalBanner_->visibilityChanged,
                                        [this] {
                                            this->layoutBanners();
                                        });
@@ -1041,6 +1049,7 @@ void Split::setChannel(IndirectChannel newChannel)
         this->raidBanner_->setChannel(tc);
         this->autoModBanner_->setChannel(tc);
         this->adBanner_->setChannel(tc);
+        this->goalBanner_->setChannel(tc);
     }
     else if (kc != nullptr)
     {
@@ -1065,6 +1074,7 @@ void Split::setChannel(IndirectChannel newChannel)
         this->raidBanner_->setChannel(nullptr);
         this->autoModBanner_->setChannel(nullptr);
         this->adBanner_->setChannel(nullptr);
+        this->goalBanner_->setChannel(nullptr);
     }
     else
     {
@@ -1074,6 +1084,7 @@ void Split::setChannel(IndirectChannel newChannel)
         this->raidBanner_->setChannel(nullptr);
         this->autoModBanner_->setChannel(nullptr);
         this->adBanner_->setChannel(nullptr);
+        this->goalBanner_->setChannel(nullptr);
     }
 
     this->indirectChannelChangedConnection_ =
@@ -1309,7 +1320,8 @@ void Split::layoutBanners()
 
     for (auto *banner : std::initializer_list<QWidget *>{
              this->pinnedBanner_, this->voteBanner_, this->hypeBanner_,
-             this->raidBanner_, this->adBanner_, this->autoModBanner_})
+             this->raidBanner_, this->adBanner_, this->autoModBanner_,
+             this->goalBanner_})
     {
         banner->raise();
     }

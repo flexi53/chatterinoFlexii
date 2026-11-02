@@ -17,6 +17,8 @@
 #include "controllers/notifications/NotificationController.hpp"
 #include "controllers/splits/PinnedSplits.hpp"
 #include "controllers/twitch/ChannelNumbers.hpp"
+#include "messages/layouts/ChatEvent.hpp"
+#include "messages/Message.hpp"
 #include "providers/kick/KickChannel.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/ProfilePictures.hpp"
@@ -727,6 +729,9 @@ void SplitHeader::initializeLayout()
                                        false);
                                });
             }
+            menu.addAction(QStringLiteral("Shoutout …"), [this] {
+                this->askForShoutout();
+            });
             menu.exec(this->modToolsButton_->mapToGlobal(
                 QPoint(0, this->modToolsButton_->height())));
         });
@@ -1170,6 +1175,13 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                         getApp()->getCommands()->execCommand(
                             command, this->split_->getChannel(), false);
                     });
+            }
+            if (!headerparts::isShown(headerparts::Part::ModTools))
+            {
+                moreMenu->addAction(QStringLiteral("Shoutout …"), this,
+                                    [this] {
+                                        this->askForShoutout();
+                                    });
             }
         }
 
@@ -1740,6 +1752,42 @@ void SplitHeader::updateHypeButton()
     }
 
     this->fillButtonGrid();
+}
+
+void SplitHeader::askForShoutout()
+{
+    const auto channel = this->split_->getChannel();
+
+    // Whoever raided last is who a shoutout is usually for
+    QString raider;
+    const auto messages = channel->getMessageSnapshot();
+    for (auto it = messages.rbegin(); it != messages.rend(); ++it)
+    {
+        if (eventOf(**it) == ChatEvent::Raid && !(*it)->loginName.isEmpty())
+        {
+            raider = (*it)->loginName;
+            break;
+        }
+    }
+
+    bool ok = false;
+    const auto name =
+        QInputDialog::getText(this, QStringLiteral("Shoutout"),
+                              raider.isEmpty()
+                                  ? QStringLiteral("Wem soll der Shoutout "
+                                                   "gelten?")
+                                  : QStringLiteral("Wem soll der Shoutout "
+                                                   "gelten? Vorgeschlagen ist, "
+                                                   "wer zuletzt geraidet hat."),
+                              QLineEdit::Normal, raider, &ok)
+            .trimmed()
+            .remove(u'@');
+    if (!ok || name.isEmpty())
+    {
+        return;
+    }
+    getApp()->getCommands()->execCommand(QStringLiteral("/shoutout ") + name,
+                                         channel, false);
 }
 
 void SplitHeader::fetchCover(const QString &gameId)
