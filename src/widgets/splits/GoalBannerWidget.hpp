@@ -22,8 +22,8 @@ class VoteBarWidget;
 
 /// ChattiFlexii: the goals the channel set itself - subs, followers - each
 /// as a bar of how far it has come, the way twitch.tv shows them over the
-/// chat. Every viewer sees them. Put away, it stays away until the channel
-/// sets a goal of another kind.
+/// chat. Every viewer sees them. It only opens from the flag in the split
+/// header, never by itself, and stays until it is put away again.
 class GoalBannerWidget : public SplitBanner
 {
     Q_OBJECT
@@ -36,8 +36,7 @@ public:
     /// Whether the channel has a goal running - the button in the split
     /// header is there only then
     bool hasGoals() const;
-    /// Brings it back after it was put away, or puts it away - the button
-    /// in the split header
+    /// Opens it, or puts it away - the button in the split header
     void toggleUserPinned();
 
     /// Emitted whenever this widget becomes shown or hidden
@@ -52,8 +51,6 @@ protected:
 private:
     void fetch();
     void refresh();
-    /// The goals shown now, as one text - put away for these
-    QString goalIds() const;
 
     TwitchChannel *channel_ = nullptr;
     QString login_;
@@ -66,7 +63,9 @@ private:
         double share = 0;
     };
     std::vector<Shown> goals_;
-    QString dismissedFor_;
+    /// Whether the flag opened it - until it is put away or the split
+    /// shows another channel
+    bool wanted_ = false;
     std::vector<VoteBarWidget *> bars_;
     QPushButton *hideButton_ = nullptr;
     QTimer poll_;

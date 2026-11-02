@@ -36,7 +36,7 @@ GoalBannerWidget::GoalBannerWidget(QWidget *parent)
 {
     this->hideButton_ = this->addHeaderButton(
         u"Ausblenden"_s,
-        u"Blendet die Ziele aus, bis der Kanal ein neues setzt"_s);
+        u"Blendet die Ziele aus - die Fahne oben holt sie wieder"_s);
     this->hideButton_->show();
     QObject::connect(this->hideButton_, &QPushButton::clicked, this, [this] {
         this->toggleUserPinned();
@@ -66,7 +66,7 @@ void GoalBannerWidget::setChannel(TwitchChannel *channel)
     }
     this->login_ = login;
     this->goals_.clear();
-    this->dismissedFor_.clear();
+    this->wanted_ = false;
     this->goalsChanged.invoke();
     this->fetch();
 }
@@ -76,26 +76,9 @@ bool GoalBannerWidget::hasGoals() const
     return !this->goals_.empty() && getSettings()->showGoalBanner;
 }
 
-QString GoalBannerWidget::goalIds() const
-{
-    QStringList ids;
-    for (const auto &goal : this->goals_)
-    {
-        ids.append(goal.id);
-    }
-    return ids.join(u',');
-}
-
 void GoalBannerWidget::toggleUserPinned()
 {
-    if (this->isVisible())
-    {
-        // Away until the channel sets another goal, or the button brings it
-        this->dismissedFor_ = this->goalIds();
-        this->hide();
-        return;
-    }
-    this->dismissedFor_.clear();
+    this->wanted_ = !this->isVisible();
     this->refresh();
 }
 
@@ -141,8 +124,8 @@ void GoalBannerWidget::fetch()
 
 void GoalBannerWidget::refresh()
 {
-    if (this->goals_.empty() || !getSettings()->showGoalBanner ||
-        this->goalIds() == this->dismissedFor_)
+    if (!this->wanted_ || this->goals_.empty() ||
+        !getSettings()->showGoalBanner)
     {
         this->hide();
         return;

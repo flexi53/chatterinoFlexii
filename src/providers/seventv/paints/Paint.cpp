@@ -43,8 +43,8 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
     // is set, the colon's colour in the theme and whether there is a glow
     const auto key =
         u"%1|%2|%3|%4|%5x%6|%7|%8|%9|%10"_s
-            .arg(QString::number(quintptr(this), 16), text, font.key(),
-                 userColor.name(QColor::HexArgb))
+            .arg(this->id + u'@' + QString::number(quintptr(this), 16), text,
+                 font.key(), userColor.name(QColor::HexArgb))
             .arg(size.width())
             .arg(size.height())
             .arg(double(scale))
