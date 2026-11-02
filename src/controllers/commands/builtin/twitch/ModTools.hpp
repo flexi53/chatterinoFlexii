@@ -42,5 +42,7 @@ QString uneditor(const CommandContext &ctx);
 QString streamInfo(const CommandContext &ctx);
 /// /ads - minutes of ads an hour, and an ad break now
 QString ads(const CommandContext &ctx);
+/// ChattiFlexii: your drops, to see how far they are and take them
+QString drops(const CommandContext &ctx);
 
 }  // namespace chatterino::commands

@@ -919,6 +919,12 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                         twitchChannel->createClip({}, {});
                     })
                 ->setVisible(twitchChannel->isLive());
+            // ChattiFlexii: your drops, from any Twitch chat
+            menu->addAction("Drops …", this->split_, [this] {
+                getApp()->getCommands()->execCommand(
+                    QStringLiteral("/drops"), this->split_->getChannel(),
+                    false);
+            });
         }
 
         if (this->split_->getIndirectChannel().getType() ==

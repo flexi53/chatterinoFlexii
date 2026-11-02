@@ -15,6 +15,7 @@
 #include "util/Twitch.hpp"
 #include "widgets/dialogs/AdsWindow.hpp"
 #include "widgets/dialogs/CrossBanWindow.hpp"
+#include "widgets/dialogs/DropsWindow.hpp"
 #include "widgets/dialogs/ModLogWindow.hpp"
 #include "widgets/dialogs/StreamManageWindow.hpp"
 #include "widgets/dialogs/SuspicionWindow.hpp"
@@ -383,6 +384,15 @@ QString streamInfo(const CommandContext &ctx)
     auto *window = new StreamManageWindow(
         ctx.twitchChannel->getName(), ctx.twitchChannel->roomId(),
         ctx.twitchChannel->isBroadcaster(), mainWindow());
+    window->showNear(mainWindow());
+    return "";
+}
+
+QString drops(const CommandContext &ctx)
+{
+    // Your own, from any chat - nothing to do with the channel it is typed in
+    std::ignore = ctx;
+    auto *window = new DropsWindow(mainWindow());
     window->showNear(mainWindow());
     return "";
 }

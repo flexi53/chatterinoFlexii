@@ -452,6 +452,7 @@ CommandController::CommandController(const Paths &paths)
     this->registerCommand("/uneditor", &commands::uneditor);
     this->registerCommand("/streaminfo", &commands::streamInfo);
     this->registerCommand("/ads", &commands::ads);
+    this->registerCommand("/drops", &commands::drops);
 
     this->registerCommand("/emoteonly", &commands::emoteOnly);
     this->registerCommand("/emoteonlyoff", &commands::emoteOnlyOff);

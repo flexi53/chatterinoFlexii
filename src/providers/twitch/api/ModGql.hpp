@@ -146,6 +146,33 @@ pajlada::Signals::NoArgSignal &loginChanged();
 /// balance stays up to date with whatever asked.
 pajlada::Signals::Signal<QString, qint64> &balanceChanged();
 
+/// ChattiFlexii: one drop of a campaign you are watching towards - what it
+/// gives, how far you are, and whether it can be had now
+struct Drop {
+    QString campaign;
+    QString game;
+    QString name;
+    QString imageUrl;
+    int required = 0;
+    int watched = 0;
+    /// What Twitch claims it under, once it is earned
+    QString instanceId;
+    bool claimed = false;
+    QDateTime endsAt;
+
+    bool claimable() const
+    {
+        return !this->claimed && !this->instanceId.isEmpty();
+    }
+};
+
+/// The drops of every campaign you have begun, as twitch.tv/drops/inventory
+/// lists them
+void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
+                     Failed onError);
+/// Takes the earned drop under @a instanceId
+void claimDrop(const QString &instanceId, Done onDone, Failed onError);
+
 /// Starts a device login: the user enters the code on Twitch's page
 void startDeviceLogin(std::function<void(DeviceCode)> onCode, Failed onError);
 /// Asks whether the code from startDeviceLogin has been entered yet

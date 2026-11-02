@@ -881,6 +881,110 @@ void channelPoints(const QString &channelLogin,
         .execute();
 }
 
+void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
+                     Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    static const auto *query = R"(
+        query ChattiDrops {
+            currentUser {
+                inventory {
+                    dropCampaignsInProgress {
+                        name endAt game { displayName }
+                        timeBasedDrops {
+                            name requiredMinutesWatched
+                            benefitEdges { benefit { name imageAssetURL } }
+                            self {
+                                currentMinutesWatched dropInstanceID isClaimed
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    )";
+    gqlRequest({{"query", query}}, true)
+        .onSuccess([onDrops, onError](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, {});
+            if (!error.isEmpty())
+            {
+                onError(explain(error));
+                return;
+            }
+            std::vector<Drop> drops;
+            const auto campaigns = answer.value("data")
+                                       .toObject()
+                                       .value("currentUser")
+                                       .toObject()
+                                       .value("inventory")
+                                       .toObject()
+                                       .value("dropCampaignsInProgress")
+                                       .toArray();
+            for (const auto &value : campaigns)
+            {
+                const auto campaign = value.toObject();
+                for (const auto &dropValue :
+                     campaign.value("timeBasedDrops").toArray())
+                {
+                    const auto drop = dropValue.toObject();
+                    const auto self = drop.value("self").toObject();
+                    const auto benefit = drop.value("benefitEdges")
+                                             .toArray()
+                                             .at(0)
+                                             .toObject()
+                                             .value("benefit")
+                                             .toObject();
+                    auto name = benefit.value("name").toString();
+                    if (name.isEmpty())
+                    {
+                        name = drop.value("name").toString();
+                    }
+                    drops.push_back({
+                        .campaign = campaign.value("name").toString(),
+                        .game = campaign.value("game")
+                                    .toObject()
+                                    .value("displayName")
+                                    .toString(),
+                        .name = name,
+                        .imageUrl = benefit.value("imageAssetURL").toString(),
+                        .required =
+                            drop.value("requiredMinutesWatched").toInt(),
+                        .watched = self.value("currentMinutesWatched").toInt(),
+                        .instanceId = self.value("dropInstanceID").toString(),
+                        .claimed = self.value("isClaimed").toBool(),
+                        .endsAt = QDateTime::fromString(
+                            campaign.value("endAt").toString(), Qt::ISODate),
+                    });
+                }
+            }
+            onDrops(std::move(drops));
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError(result.status() == 401
+                        ? QStringLiteral("Die Anmeldung bei Twitch ist "
+                                         "abgelaufen.")
+                        : "Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+void claimDrop(const QString &instanceId, Done onDone, Failed onError)
+{
+    static const auto *mutation = R"(
+        mutation ChattiClaimDrop($input: ClaimDropRewardsInput!) {
+            claimDropRewards(input: $input) { status }
+        }
+    )";
+    const QJsonObject input{{"dropInstanceID", instanceId}};
+    mutate({{"query", mutation}, {"variables", QJsonObject{{"input", input}}}},
+           "claimDropRewards", true, std::move(onDone), std::move(onError));
+}
+
 void redeemReward(const QString &channelId, const Reward &reward,
                   const QString &text, std::function<void(qint64)> onDone,
                   Failed onError, const QString &emoteId)
