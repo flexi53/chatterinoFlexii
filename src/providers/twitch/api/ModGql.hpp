@@ -206,6 +206,10 @@ void makePrediction(const QString &predictionId, const QString &outcomeId,
 /// Sends the raid the channel with the id @a channelId is setting up now,
 /// rather than when the wait is over - or calls it off
 void goRaid(const QString &channelId, Done onDone, Failed onError);
+/// ChattiFlexii: sets up a raid from @a sourceId to @a targetId, as an
+/// editor can on twitch.tv
+void createRaid(const QString &sourceId, const QString &targetId, Done onDone,
+                Failed onError);
 void cancelRaid(const QString &channelId, Done onDone, Failed onError);
 
 /// Makes @a targetLogin an editor of the channel with the id @a channelId,

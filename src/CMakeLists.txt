@@ -947,6 +947,8 @@ set(SOURCE_FILES
         widgets/dialogs/UnbanRequestsWindow.hpp
         widgets/dialogs/AlertLevelBar.cpp
         widgets/dialogs/AlertLevelBar.hpp
+        widgets/dialogs/TargetWindow.cpp
+        widgets/dialogs/TargetWindow.hpp
         widgets/dialogs/DropsWindow.cpp
         widgets/dialogs/DropsWindow.hpp
         widgets/dialogs/BadgePicker.cpp

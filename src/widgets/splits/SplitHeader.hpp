@@ -171,9 +171,8 @@ private:
     /// ChattiFlexii: asks Twitch where the picture of @a gameId lies and
     /// puts it beside the channel's own
     void fetchCover(const QString &gameId);
-    /// ChattiFlexii: asks whom a shoutout is for - the last raider is
-    /// suggested - and sends it
-    void askForShoutout();
+    /// ChattiFlexii: the window that asks whom a shoutout or a raid is for
+    void openTargetWindow(bool raid);
     void loadCover(const QString &gameId, const QString &url);
     /// Lets the next look around try again after a try came to nothing
     void forgetCover(const QString &gameId);

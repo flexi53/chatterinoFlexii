@@ -41,6 +41,7 @@
 #include "widgets/buttons/LabelButton.hpp"
 #include "widgets/buttons/SvgButton.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
+#include "widgets/dialogs/TargetWindow.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/CommonTexts.hpp"
 #include "widgets/Label.hpp"
@@ -730,7 +731,10 @@ void SplitHeader::initializeLayout()
                                });
             }
             menu.addAction(QStringLiteral("Shoutout …"), [this] {
-                this->askForShoutout();
+                this->openTargetWindow(false);
+            });
+            menu.addAction(QStringLiteral("Raid …"), [this] {
+                this->openTargetWindow(true);
             });
             menu.exec(this->modToolsButton_->mapToGlobal(
                 QPoint(0, this->modToolsButton_->height())));
@@ -1186,8 +1190,11 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             {
                 moreMenu->addAction(QStringLiteral("Shoutout …"), this,
                                     [this] {
-                                        this->askForShoutout();
+                                        this->openTargetWindow(false);
                                     });
+                moreMenu->addAction(QStringLiteral("Raid …"), this, [this] {
+                    this->openTargetWindow(true);
+                });
             }
         }
 
@@ -1760,40 +1767,18 @@ void SplitHeader::updateHypeButton()
     this->fillButtonGrid();
 }
 
-void SplitHeader::askForShoutout()
+void SplitHeader::openTargetWindow(bool raid)
 {
-    const auto channel = this->split_->getChannel();
-
-    // Whoever raided last is who a shoutout is usually for
-    QString raider;
-    const auto messages = channel->getMessageSnapshot();
-    for (auto it = messages.rbegin(); it != messages.rend(); ++it)
-    {
-        if (eventOf(**it) == ChatEvent::Raid && !(*it)->loginName.isEmpty())
-        {
-            raider = (*it)->loginName;
-            break;
-        }
-    }
-
-    bool ok = false;
-    const auto name =
-        QInputDialog::getText(this, QStringLiteral("Shoutout"),
-                              raider.isEmpty()
-                                  ? QStringLiteral("Wem soll der Shoutout "
-                                                   "gelten?")
-                                  : QStringLiteral("Wem soll der Shoutout "
-                                                   "gelten? Vorgeschlagen ist, "
-                                                   "wer zuletzt geraidet hat."),
-                              QLineEdit::Normal, raider, &ok)
-            .trimmed()
-            .remove(u'@');
-    if (!ok || name.isEmpty())
+    auto twitch =
+        std::dynamic_pointer_cast<TwitchChannel>(this->split_->getChannel());
+    if (twitch == nullptr)
     {
         return;
     }
-    getApp()->getCommands()->execCommand(QStringLiteral("/shoutout ") + name,
-                                         channel, false);
+    auto *window = new TargetWindow(raid ? TargetWindow::Kind::Raid
+                                         : TargetWindow::Kind::Shoutout,
+                                    twitch, this->window());
+    window->showNear(this->window());
 }
 
 void SplitHeader::fetchCover(const QString &gameId)

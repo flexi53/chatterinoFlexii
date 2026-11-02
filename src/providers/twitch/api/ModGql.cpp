@@ -1130,6 +1130,19 @@ void removeEditor(const QString &channelId, const QString &targetLogin,
            "removeEditor", true, std::move(onDone), std::move(onError));
 }
 
+void createRaid(const QString &sourceId, const QString &targetId, Done onDone,
+                Failed onError)
+{
+    static const auto *mutation = R"(
+        mutation ChattiCreateRaid($input: CreateRaidInput!) {
+            createRaid(input: $input) { error { code } raid { id } }
+        }
+    )";
+    const QJsonObject input{{"sourceID", sourceId}, {"targetID", targetId}};
+    mutate({{"query", mutation}, {"variables", QJsonObject{{"input", input}}}},
+           "createRaid", true, std::move(onDone), std::move(onError));
+}
+
 void goRaid(const QString &channelId, Done onDone, Failed onError)
 {
     mutate(persisted("GoRaid",
