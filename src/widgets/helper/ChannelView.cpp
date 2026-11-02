@@ -967,6 +967,11 @@ void ChannelView::clearMessages()
     this->scrollBar_->resetBounds();
     this->scrollBar_->setMaximum(0);
     this->scrollBar_->setMinimum(0);
+    // ChattiFlexii: what came in during a pause went with the rest - kept,
+    // it would move the emptied chat once the pause is over
+    this->pauseScrollMinimumOffset_ = 0;
+    this->pauseScrollMaximumOffset_ = 0;
+    this->pauseSelectionOffset_ = 0;
     this->queueLayout();
     this->update();
 }

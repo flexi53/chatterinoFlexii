@@ -376,20 +376,25 @@ std::vector<SavedMessages::Entry> SavedMessages::kept() const
 
 void SavedMessages::fill()
 {
-    // Thrown away and written again, so a forgotten one really is gone
-    this->channel_->clearMessages();
+    // Thrown away and written again, so a forgotten one really is gone. All
+    // at once, as history comes in: one by one they would wait out the
+    // pause the mouse puts on the chat - and the mouse is right there, on
+    // [vergessen].
     const auto background = color();
+    std::vector<MessagePtr> messages;
+    messages.reserve(this->kept_.size());
     for (const auto &entry : this->kept_)
     {
-        this->channel_->addMessage(messageFor(entry, background),
-                                   MessageContext::Original);
+        messages.push_back(messageFor(entry, background));
     }
     if (this->kept_.empty())
     {
-        this->channel_->addSystemMessage(
+        messages.push_back(makeSystemMessage(
             "Nichts gemerkt. Rechtsklick auf eine Nachricht → Merken legt "
-            "sie hier ab.");
+            "sie hier ab."));
     }
+    this->channel_->clearMessages();
+    this->channel_->addMessagesAtStart(messages);
 }
 
 void SavedMessages::load()
