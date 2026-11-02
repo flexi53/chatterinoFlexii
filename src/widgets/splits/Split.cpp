@@ -907,6 +907,11 @@ VoteBannerWidget *Split::getVoteBanner() const
     return this->voteBanner_;
 }
 
+GoalBannerWidget *Split::getGoalBanner() const
+{
+    return this->goalBanner_;
+}
+
 HypeTrainBannerWidget *Split::getHypeBanner() const
 {
     return this->hypeBanner_;

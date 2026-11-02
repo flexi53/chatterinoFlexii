@@ -33,8 +33,17 @@ public:
 
     void setChannel(TwitchChannel *channel);
 
+    /// Whether the channel has a goal running - the button in the split
+    /// header is there only then
+    bool hasGoals() const;
+    /// Brings it back after it was put away, or puts it away - the button
+    /// in the split header
+    void toggleUserPinned();
+
     /// Emitted whenever this widget becomes shown or hidden
     pajlada::Signals::NoArgSignal visibilityChanged;
+    /// Emitted whenever what Twitch says about the goals changes
+    pajlada::Signals::NoArgSignal goalsChanged;
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -43,6 +52,8 @@ protected:
 private:
     void fetch();
     void refresh();
+    /// The goals shown now, as one text - put away for these
+    QString goalIds() const;
 
     TwitchChannel *channel_ = nullptr;
     QString login_;

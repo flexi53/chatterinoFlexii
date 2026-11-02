@@ -94,6 +94,14 @@ const std::vector<Info> &all()
             .canHide = true,
         },
         {
+            .part = Part::Goal,
+            .id = "goal",
+            .name = "Kanalziele",
+            .about = "Blendet die Ziele des Kanals ein und aus - Subs oder "
+                     "Follower - nur solange der Kanal eins gesetzt hat.",
+            .canHide = true,
+        },
+        {
             .part = Part::Moderation,
             .id = "moderation",
             .name = "Moderationsmodus",
@@ -650,6 +658,7 @@ bool isButton(Part part)
         case Part::Pin:
         case Part::Vote:
         case Part::Hype:
+        case Part::Goal:
         case Part::Moderation:
         case Part::Chatters:
         case Part::ModTools:

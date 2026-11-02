@@ -29,6 +29,7 @@ enum class Part {
     Pin,
     Vote,
     Hype,
+    Goal,
     Moderation,
     Chatters,
     ModTools,

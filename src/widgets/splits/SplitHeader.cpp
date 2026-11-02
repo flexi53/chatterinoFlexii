@@ -47,6 +47,7 @@
 #include "widgets/Label.hpp"
 #include "widgets/Notebook.hpp"
 #include "widgets/splits/HeaderParts.hpp"
+#include "widgets/splits/GoalBannerWidget.hpp"
 #include "widgets/splits/HypeTrainBannerWidget.hpp"
 #include "widgets/splits/PinnedMessageWidget.hpp"
 #include "widgets/splits/Split.hpp"
@@ -431,6 +432,7 @@ SplitHeader::SplitHeader(Split *split)
             this->updatePinButton();
             this->updateVoteButton();
             this->updateHypeButton();
+            this->updateGoalButton();
             this->setAddButtonVisible(this->addButtonWanted_);
         },
         this->managedConnections_, false);
@@ -575,6 +577,18 @@ void SplitHeader::initializeLayout()
                                     ? QColor(0x42, 0x42, 0x42)
                                     : QColor(0xc0, 0xc0, 0xc0));
     this->hypeButton_->hide();
+
+    this->goalButton_ = new SvgButton(
+        {
+            .dark = ":/buttons/goal-chat.svg",
+            .light = ":/buttons/goal-chat.svg",
+        },
+        this, {5, 5});
+    this->goalButton_->setToolTip("Kanalziele ein-/ausblenden");
+    this->goalButton_->setColor(this->theme->isLightTheme()
+                                    ? QColor(0x42, 0x42, 0x42)
+                                    : QColor(0xc0, 0xc0, 0xc0));
+    this->goalButton_->hide();
 
     this->addButton_ = new DrawnButton(DrawnButton::Symbol::Plus,
                                        {
@@ -752,6 +766,10 @@ void SplitHeader::initializeLayout()
         this->split_->getHypeBanner()->toggleUserPinned();
     });
 
+    QObject::connect(this->goalButton_, &Button::leftClicked, this, [this]() {
+        this->split_->getGoalBanner()->toggleUserPinned();
+    });
+
     QObject::connect(this->addButton_, &Button::leftClicked, this, [this]() {
         this->split_->addSibling();
     });
@@ -773,6 +791,7 @@ void SplitHeader::initializeLayout()
     // very end, there on the last split alone, comes and goes
     for (auto *button : std::initializer_list<QWidget *>{
              this->pinButton_, this->voteButton_, this->hypeButton_,
+             this->goalButton_,
              this->moderationButton_, this->chattersButton_,
              this->modToolsButton_, this->trackerButton_, this->clearButton_})
     {
@@ -1493,6 +1512,14 @@ void SplitHeader::handleChannelChanged()
             this->split_->getHypeBanner()->visibilityChanged, [this]() {
                 this->updateHypeButton();
             });
+        this->channelConnections_.managedConnect(
+            this->split_->getGoalBanner()->visibilityChanged, [this]() {
+                this->updateGoalButton();
+            });
+        this->channelConnections_.managedConnect(
+            this->split_->getGoalBanner()->goalsChanged, [this]() {
+                this->updateGoalButton();
+            });
 
     }
     else if (auto *kickChannel = dynamic_cast<KickChannel *>(channel.get()))
@@ -1507,6 +1534,7 @@ void SplitHeader::handleChannelChanged()
     this->updatePinButton();
     this->updateVoteButton();
     this->updateHypeButton();
+    this->updateGoalButton();
 }
 
 void SplitHeader::scaleChangedEvent(float scale)
@@ -1560,6 +1588,7 @@ void SplitHeader::applyPartWidths(int button, int addButton, float scale)
     this->pinButton_->setFixedWidth(width(Part::Pin, button));
     this->voteButton_->setFixedWidth(width(Part::Vote, button));
     this->hypeButton_->setFixedWidth(width(Part::Hype, button));
+    this->goalButton_->setFixedWidth(width(Part::Goal, button));
     this->addButton_->setFixedWidth(width(Part::Add, addButton));
 
     this->channelPicture_->setExtraWidth(headerparts::widthDelta(Part::Picture));
@@ -1763,6 +1792,25 @@ void SplitHeader::updateHypeButton()
                                         ? QColor(0x42, 0x42, 0x42)
                                         : QColor(0xc0, 0xc0, 0xc0));
     }
+
+    this->fillButtonGrid();
+}
+
+void SplitHeader::updateGoalButton()
+{
+    auto *banner = this->split_->getGoalBanner();
+    const bool twitch =
+        dynamic_cast<TwitchChannel *>(this->split_->getChannel().get()) !=
+        nullptr;
+    const bool hasGoals = twitch && banner->hasGoals();
+
+    this->goalButton_->setVisible(
+        hasGoals && headerparts::isShown(headerparts::Part::Goal));
+    this->goalButton_->setColor(
+        hasGoals && banner->isVisible()
+            ? this->theme->accent
+            : (this->theme->isLightTheme() ? QColor(0x42, 0x42, 0x42)
+                                           : QColor(0xc0, 0xc0, 0xc0)));
 
     this->fillButtonGrid();
 }
@@ -2124,6 +2172,9 @@ void SplitHeader::arrangeParts()
             case Part::Hype:
                 layout->addWidget(this->hypeButton_);
                 break;
+            case Part::Goal:
+                layout->addWidget(this->goalButton_);
+                break;
             case Part::Moderation:
                 layout->addWidget(this->moderationButton_);
                 break;
@@ -2194,6 +2245,8 @@ QWidget *SplitHeader::buttonFor(headerparts::Part part) const
             return this->voteButton_;
         case Part::Hype:
             return this->hypeButton_;
+        case Part::Goal:
+            return this->goalButton_;
         case Part::Moderation:
             return this->moderationButton_;
         case Part::Chatters:

@@ -67,6 +67,7 @@ public:
     [[nodiscard]] VoteBannerWidget *getVoteBanner() const;
     /// ChattiFlexii: the hype train banner under the header
     [[nodiscard]] HypeTrainBannerWidget *getHypeBanner() const;
+    [[nodiscard]] GoalBannerWidget *getGoalBanner() const;
 
     IndirectChannel getIndirectChannel();
     ChannelPtr getChannel() const;

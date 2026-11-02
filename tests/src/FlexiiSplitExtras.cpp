@@ -597,7 +597,7 @@ TEST(FlexiiHeaderParts, AnOrderIsKeptAsWritten)
     EXPECT_EQ(order.at(2), Part::Activity);
     EXPECT_EQ(order.at(3), Part::Title);
     EXPECT_EQ(headerparts::writeOrder(order),
-              "picture,cover,activity,title,mode,pin,vote,hype,"
+              "picture,cover,activity,title,mode,pin,vote,hype,goal,"
               "moderation,chatters,modTools,tracker,clear,menu,add");
 }
 
@@ -611,8 +611,8 @@ TEST(FlexiiHeaderParts, WhatIsMissingGoesWhereItBelongs)
     const std::vector<Part> expected{
         Part::Menu,     Part::Title,      Part::Activity, Part::Picture,
         Part::Cover,    Part::Mode,       Part::Pin,      Part::Vote,
-        Part::Hype,     Part::Moderation, Part::Chatters, Part::ModTools,
-        Part::Tracker,  Part::Clear,      Part::Add,
+        Part::Hype,     Part::Goal,       Part::Moderation, Part::Chatters,
+        Part::ModTools, Part::Tracker,    Part::Clear,      Part::Add,
     };
     EXPECT_EQ(order, expected);
 }

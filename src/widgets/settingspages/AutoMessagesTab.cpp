@@ -391,7 +391,7 @@ AutoMessagesTab::AutoMessagesTab()
         this->repeat_->setRange(2, 20);
         this->repeat_->setSuffix(" mal");
         this->repeatGap_ = new SecondsSpinBox;
-        this->repeatGap_->setRange(2, 600);
+        this->repeatGap_->setRange(0.5, 600);
         box->addWidget(new QLabel("insgesamt"));
         box->addWidget(this->repeat_);
         box->addWidget(new QLabel("im Abstand von"));
@@ -399,7 +399,8 @@ AutoMessagesTab::AutoMessagesTab()
         box->addStretch(1);
         this->repeatRow_->setToolTip(
             "Wie oft die Antwort insgesamt rausgeht, und wie lange zwischen "
-            "zweien gewartet wird - mindestens 2 Sekunden.");
+            "zweien gewartet wird - mindestens eine halbe Sekunde. Ohne Mod "
+            "lässt Twitch höchstens 20 Nachrichten in 30 Sekunden durch.");
         form->addRow("", this->repeatRow_);
     }
 
@@ -558,7 +559,7 @@ void AutoMessagesTab::showRule()
     this->cooldown_->setValue(rule.cooldown);
     this->repeatOn_->setChecked(rule.repeat > 1);
     this->repeat_->setValue(std::max(2, rule.repeat));
-    this->repeatGap_->setValue(std::max(2.0, rule.repeatGap));
+    this->repeatGap_->setValue(std::max(0.5, rule.repeatGap));
     this->repeatRow_->setEnabled(rule.repeat > 1);
     this->filling_ = false;
 

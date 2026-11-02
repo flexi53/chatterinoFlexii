@@ -55,6 +55,7 @@ public:
     void updateVoteButton();
     /// ChattiFlexii: the hype train button, shown while one runs
     void updateHypeButton();
+    void updateGoalButton();
     // Invoked when SplitHeader should update anything refering to a TwitchChannel's mode
     // has changed (e.g. sub mode toggled)
     void updateRoomModes();
@@ -146,6 +147,8 @@ private:
     SvgButton *pinButton_{};
     SvgButton *voteButton_{};
     SvgButton *hypeButton_{};
+    /// ChattiFlexii: brings back the channel's goals, while it has some
+    SvgButton *goalButton_{};
 
     SvgButton *moderationButton_{};
     SvgButton *chattersButton_{};

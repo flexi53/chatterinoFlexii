@@ -33,8 +33,10 @@ using namespace chatterino;
 /// together than this - so a gift train cannot turn into a wall of text
 constexpr int MIN_GAP_MS = 2000;
 
-/// The most times one answer goes out in a row
+/// The most times one answer goes out in a row, and the least time between
+/// two of them
 constexpr int MOST_REPEATS = 20;
+constexpr int MIN_REPEAT_GAP_MS = 500;
 
 const QStringList KIND_KEYS{"chat", "sub", "resub", "gift", "raid", "ad"};
 
@@ -146,10 +148,9 @@ void AutoMessages::onEvent(const Event &event)
     const auto delayMs = static_cast<int>(
         (low + QRandomGenerator::global()->generateDouble() * (high - low)) *
         1000);
-    // ChattiFlexii: the same answer several times in a row, never closer
-    // together than the gap every channel keeps anyway
+    // ChattiFlexii: the same answer several times in a row
     const auto times = std::clamp(rule.repeat, 1, MOST_REPEATS);
-    const auto gapMs = std::max(MIN_GAP_MS,
+    const auto gapMs = std::max(MIN_REPEAT_GAP_MS,
                                 static_cast<int>(rule.repeatGap * 1000));
 
     // Counted from now, so the waiting time cannot let a second one through

@@ -155,6 +155,12 @@ HeaderPreview::HeaderPreview(QWidget *parent)
             .light = ":/buttons/hypetrain-chat.svg",
         },
         this, {5, 5});
+    this->goal_ = new SvgButton(
+        {
+            .dark = ":/buttons/goal-chat.svg",
+            .light = ":/buttons/goal-chat.svg",
+        },
+        this, {5, 5});
     this->moderation_ = new SvgButton(
         {
             .dark = ":/buttons/moderationDisabled-darkMode.svg",
@@ -192,7 +198,8 @@ HeaderPreview::HeaderPreview(QWidget *parent)
     for (auto *widget : std::initializer_list<QWidget *>{
              this->picture_, this->cover_, this->title_, this->stats_,
              this->titleBox_, this->activity_, this->mode_, this->pin_,
-             this->vote_, this->hype_, this->moderation_, this->chatters_,
+             this->vote_, this->hype_, this->goal_, this->moderation_,
+             this->chatters_,
              this->tracker_, this->modTools_, this->clear_, this->menu_,
              this->add_})
     {
@@ -317,6 +324,8 @@ QWidget *HeaderPreview::widgetFor(Part part) const
             return this->vote_;
         case Part::Hype:
             return this->hype_;
+        case Part::Goal:
+            return this->goal_;
         case Part::Moderation:
             return this->moderation_;
         case Part::Chatters:
@@ -419,6 +428,7 @@ void HeaderPreview::relayout()
             case Part::Pin:
             case Part::Vote:
             case Part::Hype:
+            case Part::Goal:
             case Part::Moderation:
             case Part::Chatters:
             case Part::ModTools:

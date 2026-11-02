@@ -39,13 +39,7 @@ GoalBannerWidget::GoalBannerWidget(QWidget *parent)
         u"Blendet die Ziele aus, bis der Kanal ein neues setzt"_s);
     this->hideButton_->show();
     QObject::connect(this->hideButton_, &QPushButton::clicked, this, [this] {
-        QStringList ids;
-        for (const auto &goal : this->goals_)
-        {
-            ids.append(goal.id);
-        }
-        this->dismissedFor_ = ids.join(u',');
-        this->hide();
+        this->toggleUserPinned();
     });
 
     this->hide();
@@ -73,7 +67,36 @@ void GoalBannerWidget::setChannel(TwitchChannel *channel)
     this->login_ = login;
     this->goals_.clear();
     this->dismissedFor_.clear();
+    this->goalsChanged.invoke();
     this->fetch();
+}
+
+bool GoalBannerWidget::hasGoals() const
+{
+    return !this->goals_.empty() && getSettings()->showGoalBanner;
+}
+
+QString GoalBannerWidget::goalIds() const
+{
+    QStringList ids;
+    for (const auto &goal : this->goals_)
+    {
+        ids.append(goal.id);
+    }
+    return ids.join(u',');
+}
+
+void GoalBannerWidget::toggleUserPinned()
+{
+    if (this->isVisible())
+    {
+        // Away until the channel sets another goal, or the button brings it
+        this->dismissedFor_ = this->goalIds();
+        this->hide();
+        return;
+    }
+    this->dismissedFor_.clear();
+    this->refresh();
 }
 
 void GoalBannerWidget::fetch()
@@ -82,6 +105,7 @@ void GoalBannerWidget::fetch()
     {
         this->poll_.stop();
         this->goals_.clear();
+        this->goalsChanged.invoke();
         this->refresh();
         return;
     }
@@ -110,19 +134,15 @@ void GoalBannerWidget::fetch()
                                         1.0),
                 });
             }
+            this->goalsChanged.invoke();
             this->refresh();
         });
 }
 
 void GoalBannerWidget::refresh()
 {
-    QStringList ids;
-    for (const auto &goal : this->goals_)
-    {
-        ids.append(goal.id);
-    }
     if (this->goals_.empty() || !getSettings()->showGoalBanner ||
-        ids.join(u',') == this->dismissedFor_)
+        this->goalIds() == this->dismissedFor_)
     {
         this->hide();
         return;
