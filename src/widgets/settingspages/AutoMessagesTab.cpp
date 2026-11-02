@@ -31,6 +31,41 @@ namespace {
 
 using Kind = AutoMessages::Kind;
 
+/// Seconds with a decimal place, which take a point as well as a comma: in
+/// German the point parts thousands, so "2.5" came out as 25
+class SecondsSpinBox : public QDoubleSpinBox
+{
+public:
+    SecondsSpinBox()
+    {
+        this->setDecimals(1);
+        this->setSingleStep(0.5);
+        this->setSuffix(" s");
+    }
+
+    QValidator::State validate(QString &text, int &pos) const override
+    {
+        text = this->withDecimalPoint(text);
+        return QDoubleSpinBox::validate(text, pos);
+    }
+
+    double valueFromText(const QString &text) const override
+    {
+        return QDoubleSpinBox::valueFromText(this->withDecimalPoint(text));
+    }
+
+private:
+    QString withDecimalPoint(QString text) const
+    {
+        const auto point = this->locale().decimalPoint();
+        if (point != u".")
+        {
+            text.replace(u'.', point);
+        }
+        return text;
+    }
+};
+
 const std::vector<Kind> KINDS{Kind::Gift, Kind::Sub,  Kind::Resub,
                               Kind::Raid, Kind::Chat, Kind::Ad};
 
@@ -318,14 +353,11 @@ AutoMessagesTab::AutoMessagesTab()
         auto *row = new QWidget;
         auto *box = new QHBoxLayout(row);
         box->setContentsMargins(0, 0, 0, 0);
-        this->delayMin_ = new QDoubleSpinBox;
-        this->delayMax_ = new QDoubleSpinBox;
+        this->delayMin_ = new SecondsSpinBox;
+        this->delayMax_ = new SecondsSpinBox;
         for (auto *spin : {this->delayMin_, this->delayMax_})
         {
             spin->setRange(0, 600);
-            spin->setDecimals(1);
-            spin->setSingleStep(0.5);
-            spin->setSuffix(" s");
         }
         box->addWidget(new QLabel("zufällig zwischen"));
         box->addWidget(this->delayMin_);
@@ -358,11 +390,8 @@ AutoMessagesTab::AutoMessagesTab()
         this->repeat_ = new QSpinBox;
         this->repeat_->setRange(2, 20);
         this->repeat_->setSuffix(" mal");
-        this->repeatGap_ = new QDoubleSpinBox;
+        this->repeatGap_ = new SecondsSpinBox;
         this->repeatGap_->setRange(2, 600);
-        this->repeatGap_->setDecimals(1);
-        this->repeatGap_->setSingleStep(0.5);
-        this->repeatGap_->setSuffix(" s");
         box->addWidget(new QLabel("insgesamt"));
         box->addWidget(this->repeat_);
         box->addWidget(new QLabel("im Abstand von"));
