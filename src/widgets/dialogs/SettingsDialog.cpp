@@ -47,6 +47,7 @@
 #include <QApplication>
 #include <QDialogButtonBox>
 #include <QFile>
+#include <QFrame>
 #include <QHash>
 #include <QLabel>
 #include <QLineEdit>
@@ -315,14 +316,35 @@ bool SettingsDialog::eventFilter(QObject *object, QEvent *event)
     return false;
 }
 
-QLabel *SettingsDialog::addSectionLabel(const QString &text)
+QWidget *SettingsDialog::addSectionLabel(const QString &text, bool divided,
+                                         const QString &color)
 {
+    auto *heading = new QWidget;
+    auto *layout = new QVBoxLayout(heading);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+
+    // ChattiFlexii: a line between the two blocks, with room on both sides,
+    // so they do not run into each other like two more groups
+    if (divided)
+    {
+        layout->addSpacing(14);
+        auto *line = new QFrame;
+        line->setFixedHeight(1);
+        line->setStyleSheet(QStringLiteral("background: #3a3a3a;"));
+        layout->addWidget(line);
+        layout->addSpacing(14);
+    }
+
     auto *label = new QLabel(text.toUpper());
     label->setStyleSheet(
-        QStringLiteral("color: #7a7a7a; font-size: 10px; "
-                       "letter-spacing: 1px; padding: 0 0 2px 11px;"));
-    this->ui_.tabContainer->addWidget(label);
-    return label;
+        QStringLiteral("color: %1; font-size: 11px; font-weight: bold; "
+                       "letter-spacing: 1px; padding: 0 0 4px 11px;")
+            .arg(color));
+    layout->addWidget(label);
+
+    this->ui_.tabContainer->addWidget(heading);
+    return heading;
 }
 
 void SettingsDialog::addTabs()
@@ -334,7 +356,8 @@ void SettingsDialog::addTabs()
 
     // clang-format off
     // What ChattiFlexii adds comes first - that is what gets changed most
-    this->ownHeading_ = this->addSectionLabel("ChattiFlexii");
+    this->ownHeading_ =
+        this->addSectionLabel("ChattiFlexii", false, "#4FC3F7");
     this->addTab([]{return new LookPage;},             "Aussehen",       ":/settings/look.svg");
     this->ui_.tabContainer->addSpacing(16);
     this->addTab([]{return new TitleBarPage;},         "Titelleiste",    ":/settings/titlebar.svg");
@@ -354,9 +377,9 @@ void SettingsDialog::addTabs()
     // Ours are drawn in the modern way to begin with; Chatterino's own get
     // a second set, picked when the modern look is on
 
-    this->ui_.tabContainer->addSpacing(10);
     this->ownTabs_ = static_cast<int>(this->tabs_.size());
-    this->chatterinoHeading_ = this->addSectionLabel("Chatterino");
+    this->chatterinoHeading_ =
+        this->addSectionLabel("Chatterino", true, "#8a8a8a");
     this->addTab([]{return new GeneralPage;},          "General",        ":/settings/about.svg", SettingsTabId::General);
     this->ui_.tabContainer->addSpacing(16);
     this->addTab([]{return new AccountsPage;},         "Accounts",       ":/settings/accounts.svg", SettingsTabId::Accounts);

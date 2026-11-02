@@ -73,7 +73,10 @@ private:
     void addTabs();
     /// ChattiFlexii: a quiet heading over a block of pages, so it is clear
     /// which are ours and which are Chatterino's
-    QLabel *addSectionLabel(const QString &text);
+    /// A block's heading in the tab column - @a divided draws a line over
+    /// it, setting it off from the block above, and @a color is its own
+    QWidget *addSectionLabel(const QString &text, bool divided,
+                             const QString &color);
     /// Hides a heading whose pages are all filtered away
     void refreshHeadings();
     /// ChattiFlexii: puts the icons of the look that is on now on the tabs
@@ -113,8 +116,8 @@ private:
     QHash<SettingsDialogTab *, QString> tabKeys_;
     /// ChattiFlexii: how many of them are ours - they come first
     int ownTabs_ = 0;
-    QLabel *ownHeading_{};
-    QLabel *chatterinoHeading_{};
+    QWidget *ownHeading_{};
+    QWidget *chatterinoHeading_{};
     SettingsDialogTab *selectedTab_{};
     SettingsDialogTab *lastSelectedByUser_{};
     float dpi_ = 1.0F;
