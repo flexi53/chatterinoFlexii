@@ -5,6 +5,7 @@
 #include "singletons/Theme.hpp"
 
 #include <private/qpixmapfilter_p.h>
+#include <QHash>
 #include <QLabel>
 #include <QPainter>
 
@@ -12,9 +13,64 @@ namespace chatterino {
 
 using namespace Qt::Literals;
 
+namespace {
+
+/// ChattiFlexii: names already drawn with their paint. Drawing one - the
+/// text, the gradient and above all the glow - took a good part of the
+/// time the chat spent painting, again for every frame. A handful of
+/// names in a few looks each, so the oldest simply go when it is full.
+constexpr qsizetype MOST_KEPT = 600;
+
+QHash<QString, QPixmap> &keptPixmaps()
+{
+    static QHash<QString, QPixmap> kept;
+    return kept;
+}
+
+}  // namespace
+
 QPixmap Paint::getPixmap(const QString &text, const QFont &font,
                          QColor userColor, QSizeF size, float scale,
                          float dpr) const
+{
+    const auto frame = this->animated() ? this->frameKey() : u"still"_s;
+    if (frame.isEmpty())
+    {
+        return this->renderPixmap(text, font, userColor, size, scale, dpr);
+    }
+
+    // Everything the picture depends on: which paint, which name, how it
+    // is set, the colon's colour in the theme and whether there is a glow
+    const auto key =
+        u"%1|%2|%3|%4|%5x%6|%7|%8|%9|%10"_s
+            .arg(QString::number(quintptr(this), 16), text, font.key(),
+                 userColor.name(QColor::HexArgb))
+            .arg(size.width())
+            .arg(size.height())
+            .arg(double(scale))
+            .arg(double(dpr))
+            .arg(getApp()->getThemes()->messages.textColors.regular.name() +
+                 (getSettings()->displaySevenTVPaintShadows ? u"+"_s
+                                                            : u"-"_s))
+            .arg(frame);
+
+    auto &kept = keptPixmaps();
+    if (auto it = kept.constFind(key); it != kept.constEnd())
+    {
+        return it.value();
+    }
+    if (kept.size() >= MOST_KEPT)
+    {
+        kept.clear();
+    }
+    auto pixmap = this->renderPixmap(text, font, userColor, size, scale, dpr);
+    kept.insert(key, pixmap);
+    return pixmap;
+}
+
+QPixmap Paint::renderPixmap(const QString &text, const QFont &font,
+                            QColor userColor, QSizeF size, float scale,
+                            float dpr) const
 {
     QPixmap pixmap((size * dpr).toSize());
     pixmap.setDevicePixelRatio(dpr);

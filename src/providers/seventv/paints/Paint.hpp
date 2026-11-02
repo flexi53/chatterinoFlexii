@@ -15,6 +15,13 @@ public:
     virtual QBrush asBrush(QColor userColor, QRectF drawingRect) const = 0;
     virtual const std::vector<PaintDropShadow> &getDropShadows() const = 0;
     virtual bool animated() const = 0;
+    /// ChattiFlexii: for an animated paint whose look repeats, which of its
+    /// few looks it shows now - the drawn name is kept for each of them.
+    /// Empty where it cannot be told, and the name is drawn anew each time.
+    virtual QString frameKey() const
+    {
+        return {};
+    }
 
     QPixmap getPixmap(const QString &text, const QFont &font, QColor userColor,
                       QSizeF size, float scale, float dpr) const;
@@ -31,6 +38,11 @@ public:
     QString id;
 
 protected:
+    /// Draws the name, without looking at what is kept
+    QPixmap renderPixmap(const QString &text, const QFont &font,
+                         QColor userColor, QSizeF size, float scale,
+                         float dpr) const;
+
     static QColor overlayColors(QColor background, QColor foreground);
     static qreal offsetRepeatingStopPosition(qreal position,
                                              const QGradientStops &stops);

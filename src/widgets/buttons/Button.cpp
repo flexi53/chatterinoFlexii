@@ -21,8 +21,10 @@ Button::Button(BaseWidget *parent)
     connect(&this->effectTimer_, &QTimer::timeout, this,
             &Button::onMouseEffectTimeout);
 
+    // ChattiFlexii: it only runs while there is something to animate - one
+    // ticking for every button, all the time, kept the app busy with
+    // hundreds of timers and Qt sorting them, see wakeEffects
     this->effectTimer_.setInterval(20);
-    this->effectTimer_.start();
 
     this->setMouseTracking(true);
 }
@@ -178,6 +180,7 @@ void Button::enterEvent(QEvent * /*event*/)
     if (!this->mouseOver_)
     {
         this->mouseOver_ = true;
+        this->wakeEffects();
         this->update();
         this->mouseOverUpdated();
     }
@@ -188,6 +191,7 @@ void Button::leaveEvent(QEvent * /*event*/)
     if (this->mouseOver_)
     {
         this->mouseOver_ = false;
+        this->wakeEffects();
         this->update();
         this->mouseOverUpdated();
     }
@@ -216,6 +220,7 @@ void Button::mousePressEvent(QMouseEvent *event)
                 });
                 this->leftMouseButtonDown_ = false;
                 this->mouseOver_ = false;
+                this->wakeEffects();
             }
         }
         break;
@@ -293,6 +298,15 @@ void Button::mouseMoveEvent(QMouseEvent *event)
 void Button::addClickEffect(QPoint position)
 {
     this->clickEffects_.emplace_back(position);
+    this->wakeEffects();
+}
+
+void Button::wakeEffects()
+{
+    if (!this->effectTimer_.isActive())
+    {
+        this->effectTimer_.start();
+    }
 }
 
 void Button::onMouseEffectTimeout()
@@ -341,6 +355,13 @@ void Button::onMouseEffectTimeout()
     if (performUpdate)
     {
         this->update();
+    }
+
+    // Faded in or out and every ripple gone: nothing left to move
+    const double target = this->mouseOver_ ? 1.0 : 0.0;
+    if (this->hoverMultiplier_ == target && this->clickEffects_.empty())
+    {
+        this->effectTimer_.stop();
     }
 }
 

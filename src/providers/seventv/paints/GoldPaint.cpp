@@ -13,6 +13,16 @@ namespace {
 
 /// How long the shine takes to cross the name once
 constexpr qint64 SHINE_MS = 2400;
+/// The shine moves in this many steps - 20 a second, smooth to the eye,
+/// and few enough that each drawn name can be kept
+constexpr qint64 SHINE_STEPS = 48;
+
+/// Where the shine stands now, as one of its steps
+qint64 shineStep()
+{
+    return (QDateTime::currentMSecsSinceEpoch() % SHINE_MS) * SHINE_STEPS /
+           SHINE_MS;
+}
 
 }  // namespace
 
@@ -27,8 +37,7 @@ QBrush GoldPaint::asBrush(QColor /*userColor*/, QRectF drawingRect) const
 {
     // The gold lies still; a bright band runs across it, then rests a
     // moment before it comes again
-    const auto phase =
-        double(QDateTime::currentMSecsSinceEpoch() % SHINE_MS) / SHINE_MS;
+    const auto phase = double(shineStep()) / SHINE_STEPS;
     const auto width = std::max(1.0, drawingRect.width());
     const auto shine = drawingRect.left() - width * 0.5 + phase * width * 2.0;
 
@@ -65,6 +74,11 @@ const std::vector<PaintDropShadow> &GoldPaint::getDropShadows() const
 bool GoldPaint::animated() const
 {
     return true;
+}
+
+QString GoldPaint::frameKey() const
+{
+    return QString::number(shineStep());
 }
 
 }  // namespace chatterino

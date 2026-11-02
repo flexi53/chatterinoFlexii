@@ -202,6 +202,8 @@ protected:
 
 private:
     void onMouseEffectTimeout();
+    /// Starts the animation timer, unless it already runs
+    void wakeEffects();
     void showMenu();
 
     void paintButton(QPainter &painter);
