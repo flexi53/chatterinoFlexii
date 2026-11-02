@@ -571,9 +571,11 @@ void SettingsDialog::refresh()
     this->refreshAdvanced();
 
     // Updates tabs.
+    // ChattiFlexii: only the pages already built - page() would build every
+    // one of them here, all at once, and a page built later is fresh anyway
     for (auto *tab : this->tabs_)
     {
-        if (tab->isVisible())
+        if (tab->isVisible() && tab->hasPage())
         {
             tab->page()->onShow();
         }

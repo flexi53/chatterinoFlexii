@@ -41,6 +41,8 @@ public:
 
     void setSelected(bool selected_);
     SettingsPage *page();
+    /// ChattiFlexii: whether its page was built yet - page() builds it
+    bool hasPage() const;
     SettingsTabId id() const;
 
     const QString &name() const;

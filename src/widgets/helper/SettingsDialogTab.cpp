@@ -50,6 +50,11 @@ void SettingsDialogTab::setSelected(bool _selected)
     this->selectedChanged(this->selected_);
 }
 
+bool SettingsDialogTab::hasPage() const
+{
+    return this->page_ != nullptr;
+}
+
 SettingsPage *SettingsDialogTab::page()
 {
     if (this->page_)

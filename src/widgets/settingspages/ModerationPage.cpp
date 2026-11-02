@@ -29,6 +29,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QPixmap>
+#include <QPointer>
 #include <QPushButton>
 #include <QTableView>
 #include <QtConcurrent/QtConcurrent>
@@ -465,9 +466,18 @@ void ModerationPage::refreshLogDirectorySize()
         return;
     }
 
-    this->logsPathSizeLabel_->setText(QtConcurrent::run([] {
-                                          return fetchLogDirectorySize();
-                                      }).result());
+    // ChattiFlexii: counted on the side - waiting for it here held up the
+    // whole window for as long as the logs took to go through
+    QPointer<QLabel> label(this->logsPathSizeLabel_);
+    std::ignore = QtConcurrent::run([label] {
+        auto size = fetchLogDirectorySize();
+        postToThread([label, size = std::move(size)] {
+            if (label)
+            {
+                label->setText(size);
+            }
+        });
+    });
 }
 
 void ModerationPage::onShow()
