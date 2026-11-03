@@ -3075,6 +3075,26 @@ void ChannelView::addMessageContextMenuItems(QMenu *menu,
                 this->showReplyThreadPopup(messagePtr);
             });
         }
+
+        // ChattiFlexii: a whisper to whoever wrote it, started in the input
+        // as a right click on a whisper's name does
+        const auto *message = layout->getMessage();
+        auto *split = dynamic_cast<Split *>(this->parentWidget());
+        const auto me =
+            getApp()->getAccounts()->twitch.getCurrent()->getUserName();
+        if (split != nullptr && !message->loginName.isEmpty() &&
+            !message->flags.hasAny({MessageFlag::System, MessageFlag::Timeout,
+                                    MessageFlag::ModerationAction}) &&
+            message->loginName.compare(me, Qt::CaseInsensitive) != 0)
+        {
+            const auto login = message->loginName;
+            const auto name =
+                message->displayName.isEmpty() ? login : message->displayName;
+            menu->addAction(QStringLiteral("%1 &anflüstern").arg(name),
+                            [split, login] {
+                                split->insertTextToInput("/w " + login + " ");
+                            });
+        }
     }
 
     // Add search action when text is selected and search feature is enabled
