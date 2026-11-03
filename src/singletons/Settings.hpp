@@ -1372,6 +1372,9 @@ public:
     /// The titles each channel streamed under, with their category, as
     /// JSON - see titlehistory
     QStringSetting titleHistory = {"/twitchExtras/titleHistory", ""};
+    /// Whom each channel last gave a shoutout and raided, as JSON - the
+    /// newest first, see TargetWindow
+    QStringSetting recentTargets = {"/twitchExtras/recentTargets", ""};
     /// Aussehen -> Tabs: the tab follows the channel watched in the browser,
     /// as the Chatterino browser extension says which one that is
     BoolSetting tabFollowsBrowser = {"/ui/tabs/followBrowser", false};

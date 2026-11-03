@@ -32,6 +32,12 @@ public:
 private:
     /// The names offered under the field, best first
     QStringList suggestions() const;
+    /// Whom this channel last gave one to, the newest first, none twice
+    QStringList recent() const;
+    /// Puts @a target at the front of recent()
+    void remember(const QString &target) const;
+    /// A row of names to click into the field, under @a caption
+    void addChips(const QString &caption, const QStringList &names);
     void send();
     void startRaid(const QString &target);
 

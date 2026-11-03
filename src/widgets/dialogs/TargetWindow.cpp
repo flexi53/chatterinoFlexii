@@ -12,8 +12,12 @@
 #include "providers/twitch/api/ModGql.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
+#include "singletons/Settings.hpp"
 
 #include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
@@ -22,9 +26,20 @@
 
 namespace chatterino {
 
+using namespace Qt::Literals;
+
 namespace {
 
 constexpr int MOST_SUGGESTED = 6;
+/// How many of those given one before stand ready
+constexpr int MOST_RECENT = 5;
+
+QJsonObject allRecent()
+{
+    return QJsonDocument::fromJson(
+               getSettings()->recentTargets.getValue().toUtf8())
+        .object();
+}
 
 }  // namespace
 
@@ -36,7 +51,7 @@ TargetWindow::TargetWindow(Kind kind,
                     channel->getName(),
                     kind == Kind::Shoutout ? QStringLiteral("Shoutout")
                                            : QStringLiteral("Raid"),
-                    QSize(380, 230), parent)
+                    QSize(440, 280), parent)
     , kind_(kind)
     , channel_(channel)
 {
@@ -57,32 +72,24 @@ TargetWindow::TargetWindow(Kind kind,
     row->addWidget(this->send_);
     box->addLayout(row);
 
-    // A click on one puts it in the field
-    const auto names = this->suggestions();
-    if (!names.isEmpty())
+    // Who got one last, ready at hand - then what the chat suggests
+    const auto recent = this->recent();
+    this->addChips(kind == Kind::Shoutout
+                       ? QStringLiteral("Zuletzt einen Shoutout gegeben:")
+                       : QStringLiteral("Zuletzt geraidet:"),
+                   recent);
+    auto names = this->suggestions();
+    names.removeIf([&recent](const QString &name) {
+        return recent.contains(name, Qt::CaseInsensitive);
+    });
+    this->addChips(kind == Kind::Shoutout
+                       ? QStringLiteral("Hat zuletzt hier geraidet:")
+                       : QStringLiteral("Live in deinen offenen Chats:"),
+                   names);
+    if (kind == Kind::Shoutout && !names.isEmpty())
     {
-        box->addWidget(this->mutedLabel(
-            kind == Kind::Shoutout
-                ? QStringLiteral("Zuletzt geraidet:")
-                : QStringLiteral("Live in deinen offenen Chats:")));
-        auto *chips = new QHBoxLayout;
-        chips->setSpacing(6);
-        for (const auto &name : names)
-        {
-            auto *chip = this->quietButton(name);
-            QObject::connect(chip, &QPushButton::clicked, this, [this, name] {
-                this->name_->setText(name);
-                this->name_->setFocus();
-            });
-            chips->addWidget(chip);
-        }
-        chips->addStretch(1);
-        box->addLayout(chips);
-        if (kind == Kind::Shoutout)
-        {
-            this->name_->setText(names.front());
-            this->name_->selectAll();
-        }
+        this->name_->setText(names.front());
+        this->name_->selectAll();
     }
 
     if (kind == Kind::Raid)
@@ -106,6 +113,81 @@ TargetWindow::TargetWindow(Kind kind,
         this->send();
     });
     this->name_->setFocus();
+}
+
+void TargetWindow::addChips(const QString &caption, const QStringList &names)
+{
+    if (names.isEmpty())
+    {
+        return;
+    }
+    auto *box = this->body();
+    box->addWidget(this->mutedLabel(caption));
+    // A click on one puts it in the field
+    auto *chips = new QHBoxLayout;
+    chips->setSpacing(6);
+    for (const auto &name : names)
+    {
+        auto *chip = this->quietButton(name);
+        QObject::connect(chip, &QPushButton::clicked, this, [this, name] {
+            this->name_->setText(name);
+            this->name_->setFocus();
+        });
+        chips->addWidget(chip);
+    }
+    chips->addStretch(1);
+    box->addLayout(chips);
+}
+
+QStringList TargetWindow::recent() const
+{
+    QStringList names;
+    const auto channel = this->channel_.lock();
+    if (channel == nullptr)
+    {
+        return names;
+    }
+    const auto kind = this->kind_ == Kind::Shoutout ? u"shoutout"_s : u"raid"_s;
+    for (const auto &value : allRecent()
+                                 .value(channel->getName().toLower())
+                                 .toObject()
+                                 .value(kind)
+                                 .toArray())
+    {
+        const auto name = value.toString();
+        if (!name.isEmpty() && names.size() < MOST_RECENT)
+        {
+            names.append(name);
+        }
+    }
+    return names;
+}
+
+void TargetWindow::remember(const QString &target) const
+{
+    const auto channel = this->channel_.lock();
+    if (channel == nullptr || target.isEmpty())
+    {
+        return;
+    }
+    auto names = this->recent();
+    names.removeIf([&target](const QString &name) {
+        return name.compare(target, Qt::CaseInsensitive) == 0;
+    });
+    names.prepend(target.toLower());
+    while (names.size() > MOST_RECENT)
+    {
+        names.removeLast();
+    }
+
+    const auto login = channel->getName().toLower();
+    auto everything = allRecent();
+    auto mine = everything.value(login).toObject();
+    mine[this->kind_ == Kind::Shoutout ? u"shoutout"_s : u"raid"_s] =
+        QJsonArray::fromStringList(names);
+    everything[login] = mine;
+    getSettings()->recentTargets.setValue(QString::fromUtf8(
+        QJsonDocument(everything).toJson(QJsonDocument::Compact)));
 }
 
 QStringList TargetWindow::suggestions() const
@@ -169,6 +251,7 @@ void TargetWindow::send()
     {
         getApp()->getCommands()->execCommand(
             QStringLiteral("/shoutout ") + target, channel, false);
+        this->remember(target);
         this->close();
         return;
     }
@@ -188,6 +271,7 @@ void TargetWindow::startRaid(const QString &target)
     {
         getApp()->getCommands()->execCommand(QStringLiteral("/raid ") + target,
                                              channel, false);
+        this->remember(target);
         this->close();
         return;
     }
@@ -223,9 +307,10 @@ void TargetWindow::startRaid(const QString &target)
             }
             modgql::createRaid(
                 sourceId, user.id,
-                [self] {
+                [self, login = user.login] {
                     if (self)
                     {
+                        self->remember(login);
                         self->close();
                     }
                 },
