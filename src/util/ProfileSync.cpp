@@ -35,7 +35,9 @@
 #include <QTimer>
 
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <future>
 #include <optional>
 #include <thread>
 #include <vector>
@@ -46,6 +48,9 @@ namespace {
 
 constexpr auto FIRST_CHECK = std::chrono::seconds(20);
 constexpr auto CHECK_EVERY = std::chrono::minutes(30);
+/// How long quitting waits for the last write; what does not make it goes
+/// along at the next look instead
+constexpr auto MOST_WAIT_ON_EXIT = std::chrono::milliseconds(2500);
 
 const QString SHARED_NAME = QStringLiteral("ChattiFlexii-Abgleich");
 /// What a new shared setup is called until it is complete and takes the old
@@ -749,22 +754,59 @@ void start()
             {
                 return;
             }
-            const auto shared = readShared(sharedFolder());
-            auto &s = *getSettings();
             getSettings()->requestSave();
-            if (decide(shared, thisComputer(), s.profileSyncBase.getValue(),
-                       fingerprint(rootDirectory()),
-                       s.profileSyncWritten.getValue()) == Step::Write)
-            {
-                // The main window saved the windows and closed them all
-                // before the app began to quit - saving them again here
-                // reached into what was gone
-                QString error;
-                if (!write(error, false))
+
+            // On a thread of its own, and only waited for a moment: iCloud
+            // lets a read of a file it has not brought down yet wait for
+            // as long as that takes - with the app hanging on the way out,
+            // until macOS called it not responding. The windows were saved
+            // and closed before the app began to quit, so nothing in here
+            // reaches into them.
+            const auto folder = sharedFolder();
+            const auto root = rootDirectory();
+            const auto parent = autobackup::folder();
+            const auto computer = thisComputer();
+            const auto computerName = thisComputerName();
+            const auto base = getSettings()->profileSyncBase.getValue();
+            const auto writtenPrint =
+                getSettings()->profileSyncWritten.getValue();
+
+            // Set once quitting stopped waiting: a read that comes back after
+            // that writes nothing into an app being torn down
+            auto late = std::make_shared<std::atomic<bool>>(false);
+            std::packaged_task<std::optional<WriteResult>()> task([=] {
+                const auto shared = readShared(folder);
+                if (late->load() ||
+                    decide(shared, computer, base, fingerprint(root),
+                           writtenPrint) != Step::Write)
                 {
-                    qCWarning(chatterinoApp)
-                        << "Sync write on exit failed:" << error;
+                    return std::optional<WriteResult>{};
                 }
+                return std::optional<WriteResult>{
+                    writeFiles(root, parent, computer, computerName)};
+            });
+            auto done = task.get_future();
+            std::thread(std::move(task)).detach();
+
+            if (done.wait_for(MOST_WAIT_ON_EXIT) != std::future_status::ready)
+            {
+                late->store(true);
+                // A write cut off here never stands under the real name -
+                // the next one clears what is left of it
+                qCWarning(chatterinoApp)
+                    << "Sync on exit took too long, left for the next start";
+                return;
+            }
+            const auto wrote = done.get();
+            if (wrote && wrote->ok)
+            {
+                getSettings()->profileSyncBase.setValue(wrote->written);
+                getSettings()->profileSyncWritten.setValue(wrote->print);
+            }
+            else if (wrote)
+            {
+                qCWarning(chatterinoApp)
+                    << "Sync write on exit failed:" << wrote->error;
             }
         });
 
