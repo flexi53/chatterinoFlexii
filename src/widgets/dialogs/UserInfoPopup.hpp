@@ -29,6 +29,7 @@ using ChannelPtr = std::shared_ptr<Channel>;
 struct Message;
 using MessagePtr = std::shared_ptr<const Message>;
 class Label;
+class PaintRow;
 class MarkdownLabel;
 class EditUserNotesDialog;
 class ChannelView;
@@ -84,6 +85,8 @@ private:
     /// ChattiFlexii: in which of the other chats open here they wrote
     /// last
     void updateLastChat();
+    /// Shows the paint @a login's name is drawn in, if any
+    void updatePaint(const QString &login, const QString &displayName);
     void updateNotes();
     /// ChattiFlexii, Twitch-Extras: what the list at the bottom shows - what
     /// was seen here, what Twitch keeps for the moderators, or the notes
@@ -161,6 +164,8 @@ private:
         Label *formerNamesLabel = nullptr;
         Label *lastChatLabel = nullptr;
         Label *modRecordLabel = nullptr;
+        /// ChattiFlexii: their name in their 7TV paint, and its name
+        PaintRow *paintRow = nullptr;
         ModChannelsRow *modChannels = nullptr;
 
         LiveIndicator *liveIndicator = nullptr;

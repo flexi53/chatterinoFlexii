@@ -22,6 +22,12 @@ public:
     {
         return {};
     }
+    /// ChattiFlexii: what the paint is called, as 7TV names it - for the
+    /// usercard. Empty where it has no name.
+    virtual QString name() const
+    {
+        return {};
+    }
 
     QPixmap getPixmap(const QString &text, const QFont &font, QColor userColor,
                       QSizeF size, float scale, float dpr) const;

@@ -18,16 +18,20 @@
 #include "messages/Message.hpp"
 #include "messages/MessageBuilder.hpp"
 #include "providers/IvrApi.hpp"
+#include "common/ChannelChatters.hpp"
 #include "providers/kick/KickAccount.hpp"
 #include "providers/kick/KickApi.hpp"
 #include "providers/kick/KickChatServer.hpp"
 #include "providers/pronouns/Pronouns.hpp"
+#include "providers/seventv/paints/Paint.hpp"
+#include "providers/seventv/SeventvPaints.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/api/ModGql.hpp"
 #include "providers/twitch/NameHistory.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
+#include "singletons/Fonts.hpp"
 #include "singletons/Paths.hpp"
 #include "singletons/Resources.hpp"
 #include "singletons/Settings.hpp"
@@ -79,6 +83,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
+#include <QTimer>
 #include <QRegularExpression>
 #include <QStringBuilder>
 #include <QTextStream>
@@ -352,6 +357,82 @@ QString hashUrl(const QString &url)
 }  // namespace
 
 namespace chatterino {
+
+/// ChattiFlexii: a name drawn in its paint, as the chat draws it - moving
+/// where the paint moves - with what the paint is called beside it
+class PaintRow : public QWidget
+{
+public:
+    PaintRow()
+    {
+        auto *row = new QHBoxLayout(this);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(6);
+        this->preview_ = new QWidget;
+        this->preview_->installEventFilter(this);
+        row->addWidget(this->preview_);
+        this->caption_ = new Label;
+        row->addWidget(this->caption_, 1);
+        QObject::connect(&this->frames_, &QTimer::timeout, this->preview_,
+                         qOverload<>(&QWidget::update));
+        this->setVisible(false);
+    }
+
+    void set(std::shared_ptr<Paint> paint, const QString &text, QColor color,
+             const QString &caption, float scale)
+    {
+        this->paint_ = std::move(paint);
+        this->text_ = text;
+        this->color_ = color;
+        this->scale_ = scale;
+        this->font_ = getApp()->getFonts()->getFont(FontStyle::UiMediumBold,
+                                                    scale);
+        const auto metrics = getApp()->getFonts()->getFontMetrics(
+            FontStyle::UiMediumBold, scale);
+        this->preview_->setFixedSize(
+            int(std::ceil(metrics.horizontalAdvance(text))) + 2,
+            int(std::ceil(metrics.height())));
+        this->caption_->setText(caption);
+        this->caption_->setToolTip(caption);
+        if (this->paint_ != nullptr && this->paint_->animated())
+        {
+            this->frames_.start(50);
+        }
+        else
+        {
+            this->frames_.stop();
+        }
+        this->preview_->update();
+        this->setVisible(this->paint_ != nullptr);
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == this->preview_ && event->type() == QEvent::Paint &&
+            this->paint_ != nullptr)
+        {
+            QPainter painter(this->preview_);
+            painter.drawPixmap(
+                0, 0,
+                this->paint_->getPixmap(this->text_, this->font_, this->color_,
+                                        this->preview_->size(), this->scale_,
+                                        float(this->devicePixelRatioF())));
+            return true;
+        }
+        return QWidget::eventFilter(watched, event);
+    }
+
+private:
+    QWidget *preview_{};
+    Label *caption_{};
+    QTimer frames_;
+    std::shared_ptr<Paint> paint_;
+    QString text_;
+    QColor color_;
+    QFont font_;
+    float scale_ = 1;
+};
 
 using namespace literals;
 
@@ -659,6 +740,7 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
             this->ui_.lastChatLabel->setVisible(false);
             vbox.emplace<Label>("").assign(&this->ui_.modRecordLabel);
             this->ui_.modRecordLabel->setVisible(false);
+            vbox.emplace<PaintRow>().assign(&this->ui_.paintRow);
             // Where they moderate, as the WhoseTheMod plugin knows it
             vbox.emplace<ModChannelsRow>().assign(&this->ui_.modChannels);
         }
@@ -1824,6 +1906,8 @@ void UserInfoPopup::updateUserData()
         this->ui_.userIDLabel->setText(TEXT_USER_ID % user.id);
         this->ui_.userIDLabel->setProperty("copy-text", user.id);
 
+        this->updatePaint(user.login, user.displayName);
+
         // ChattiFlexii: how often moderators acted on them here, as Twitch's
         // own mod card counts it - with the login under Twitch-Extras
         this->ui_.modRecordLabel->setVisible(false);
@@ -2674,6 +2758,47 @@ void UserInfoPopup::updateAvatarUrl()
     {
         this->avatarUrl_ = this->seventvAvatarUrl_;
     }
+}
+
+void UserInfoPopup::updatePaint(const QString &login,
+                                const QString &displayName)
+{
+    const auto paint =
+        getApp()->getSeventvPaints()->getPaint(login.toLower(), false);
+    if (paint == nullptr)
+    {
+        this->ui_.paintRow->set(nullptr, {}, {}, {}, this->scale());
+        return;
+    }
+
+    // ChattiFlexii's own colours are not 7TV's, and are called what they are
+    QString caption;
+    if (paint->id.startsWith(u"chatti-gold:"))
+    {
+        caption = u"ChattiFlexii-Gold (Supporter)"_s;
+    }
+    else if (paint->id.startsWith(u"chatti:"))
+    {
+        caption = u"ChattiFlexii-Supporter-Farbe"_s;
+    }
+    else
+    {
+        caption = u"7TV-Paint: %1"_s.arg(
+            paint->name().isEmpty() ? u"ohne Namen"_s : paint->name());
+    }
+
+    QColor color = getTheme()->messages.textColors.regular;
+    if (const auto *chatters =
+            dynamic_cast<ChannelChatters *>(this->underlyingChannel_.get()))
+    {
+        const auto own = chatters->getUserColor(login.toLower());
+        if (own.isValid())
+        {
+            color = own;
+        }
+    }
+    this->ui_.paintRow->set(paint, displayName.isEmpty() ? login : displayName,
+                            color, caption, this->scale());
 }
 
 }  // namespace chatterino
