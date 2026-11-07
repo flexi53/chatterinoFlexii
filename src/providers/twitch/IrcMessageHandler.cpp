@@ -1434,7 +1434,8 @@ void IrcMessageHandler::addMessage(Communi::IrcMessage *message,
             {
                 AutoMessages::instance().onChat(chan->getName(),
                                                 msg->loginName,
-                                                msg->displayName, content);
+                                                msg->displayName, content,
+                                                tags.value("reply-parent-user-login").toString());
             }
         }
     }

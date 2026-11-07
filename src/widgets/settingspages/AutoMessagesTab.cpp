@@ -328,6 +328,15 @@ AutoMessagesTab::AutoMessagesTab()
         this->patternStatus_->setWordWrap(true);
         this->patternStatus_->setTextFormat(Qt::RichText);
         box->addWidget(this->patternStatus_);
+        this->remember_ =
+            new QCheckBox("Aufs Gespräch achten (empfohlen)");
+        this->remember_->setToolTip(
+            "Der Bot merkt sich die letzten Minuten im Chat. Er schweigt,\n"
+            "wenn jemand anderes schon geantwortet hat, während er wartet,\n"
+            "wenn die Nachricht an eine andere Person gerichtet ist, und\n"
+            "wenn dieselbe Person diese Antwort vor unter 10 Minuten bekam.\n"
+            "Dieselbe Antwort kommt auch nicht zweimal hintereinander.");
+        box->addWidget(this->remember_);
         form->addRow("Erkennen", this->patternRow_);
     }
     {
@@ -449,6 +458,7 @@ AutoMessagesTab::AutoMessagesTab()
     QObject::connect(this->fromText_, &QLineEdit::textChanged, this, changed);
     QObject::connect(this->variants_, &QCheckBox::toggled, this, changed);
     QObject::connect(this->similar_, &QCheckBox::toggled, this, changed);
+    QObject::connect(this->remember_, &QCheckBox::toggled, this, changed);
     QObject::connect(this->patternMode_, &QComboBox::currentIndexChanged, this,
                      [this](int mode) {
                          if (this->filling_)
@@ -549,6 +559,7 @@ void AutoMessagesTab::showRule()
     this->fromText_->setText(rule.text);
     this->variants_->setChecked(rule.variants);
     this->similar_->setChecked(rule.similar);
+    this->remember_->setChecked(rule.remember);
     this->pattern_->setText(rule.pattern);
     // With similar sentences there is no regex to look at
     this->pattern_->setVisible(!simple || !rule.similar);
@@ -681,6 +692,7 @@ void AutoMessagesTab::takeFields()
     rule.enabled = this->ruleOn_->isChecked();
     rule.kind = static_cast<Kind>(this->kind_->currentData().toInt());
     rule.channel = this->channel_->text().trimmed().toLower();
+    rule.remember = this->remember_->isChecked();
     if (this->patternMode_->currentIndex() == 0)
     {
         // Built from the words - shown below them, as a regex to go on from

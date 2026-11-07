@@ -38,6 +38,13 @@ constexpr int MIN_GAP_MS = 2000;
 constexpr int MOST_REPEATS = 20;
 constexpr int MIN_REPEAT_GAP_MS = 500;
 
+/// How long the talk is kept, and how much of it per channel
+constexpr int MEMORY_SECONDS = 300;
+constexpr size_t MEMORY_MESSAGES = 500;
+
+/// How long someone who had an answer does not get it again
+constexpr int ANSWER_AGAIN_SECONDS = 600;
+
 const QStringList KIND_KEYS{"chat", "sub", "resub", "gift", "raid", "ad"};
 
 QString keyOf(AutoMessages::Kind kind)
@@ -87,9 +94,145 @@ AutoMessages &AutoMessages::instance()
     return self;
 }
 
-void AutoMessages::onChat(const QString &channel, const QString &login,
-                          const QString &displayName, const QString &text)
+void AutoMessages::ChatMemory::heard(const QString &channel,
+                                     const QString &login, const QString &text,
+                                     const QDateTime &now)
 {
+    auto &list = this->said_[channel.toLower()];
+    list.push_back({now, login.toLower(), text});
+    while (list.size() > MEMORY_MESSAGES ||
+           list.front().at.secsTo(now) > MEMORY_SECONDS)
+    {
+        list.pop_front();
+    }
+}
+
+void AutoMessages::ChatMemory::answered(const QString &ruleKey,
+                                        const QString &login,
+                                        const QDateTime &now)
+{
+    if (this->answered_.size() > 2000)
+    {
+        this->answered_.removeIf([&](const auto &entry) {
+            return entry.value().secsTo(now) >= ANSWER_AGAIN_SECONDS;
+        });
+    }
+    this->answered_[ruleKey + '/' + login.toLower()] = now;
+}
+
+bool AutoMessages::ChatMemory::answeredLately(const QString &ruleKey,
+                                              const QString &login,
+                                              const QDateTime &now) const
+{
+    const auto it = this->answered_.find(ruleKey + '/' + login.toLower());
+    return it != this->answered_.end() &&
+           it.value().secsTo(now) < ANSWER_AGAIN_SECONDS;
+}
+
+bool AutoMessages::ChatMemory::answeredSince(const QString &channel,
+                                             const QString &login,
+                                             const QDateTime &since,
+                                             const QStringList &replies) const
+{
+    // What the answers say, without the names they are addressed to. Short
+    // ones say too little to tell them from anything else.
+    static const QRegularExpression placeholders(
+        QStringLiteral(R"(\{[^}]*\}|@\S+|(?<!\w)username(?!\w))"),
+        QRegularExpression::CaseInsensitiveOption);
+    QStringList cores;
+    for (auto reply : replies)
+    {
+        reply.remove(placeholders);
+        reply = reply.simplified();
+        if (reply.size() >= 8)
+        {
+            cores.append(reply);
+        }
+    }
+
+    const QRegularExpression named(
+        QStringLiteral("@%1(?!\\w)").arg(QRegularExpression::escape(login)),
+        QRegularExpression::CaseInsensitiveOption);
+    const auto it = this->said_.find(channel.toLower());
+    if (it == this->said_.end())
+    {
+        return false;
+    }
+    for (const auto &said : it.value())
+    {
+        if (said.at < since ||
+            said.login.compare(login, Qt::CaseInsensitive) == 0)
+        {
+            continue;
+        }
+        if (named.match(said.text).hasMatch())
+        {
+            return true;
+        }
+        const auto text = said.text.simplified();
+        for (const auto &core : cores)
+        {
+            if (text.contains(core, Qt::CaseInsensitive))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+QString AutoMessages::ChatMemory::pickReply(const QString &ruleKey,
+                                            const QStringList &replies,
+                                            int random)
+{
+    auto choices = replies;
+    if (choices.size() > 1)
+    {
+        choices.removeAll(this->lastReply_.value(ruleKey));
+    }
+    if (choices.isEmpty())
+    {
+        choices = replies;
+    }
+    if (choices.isEmpty())
+    {
+        return {};
+    }
+    const auto reply = choices.at(random % choices.size());
+    this->lastReply_[ruleKey] = reply;
+    return reply;
+}
+
+bool AutoMessages::meantForSomeoneElse(const QString &text,
+                                       const QString &replyTo,
+                                       const QString &channel,
+                                       const QString &ownLogin)
+{
+    const auto isElse = [&](const QString &name) {
+        return !name.isEmpty() &&
+               name.compare(channel, Qt::CaseInsensitive) != 0 &&
+               name.compare(ownLogin, Qt::CaseInsensitive) != 0;
+    };
+    if (isElse(replyTo))
+    {
+        return true;
+    }
+    static const QRegularExpression leading(QStringLiteral(R"(^\s*@(\w+))"));
+    const auto match = leading.match(text);
+    return match.hasMatch() && isElse(match.captured(1));
+}
+
+void AutoMessages::onChat(const QString &channel, const QString &login,
+                          const QString &displayName, const QString &text,
+                          const QString &replyTo)
+{
+    if (!advanced::unlocked() || !isOn(channel))
+    {
+        return;
+    }
+    // Your own messages count too: what you answered yourself needs no answer
+    this->memory_.heard(channel, login, text,
+                        QDateTime::currentDateTimeUtc());
     if (login.compare(ownLogin(), Qt::CaseInsensitive) == 0)
     {
         return;  // never answer yourself, or one rule could feed itself
@@ -100,6 +243,7 @@ void AutoMessages::onChat(const QString &channel, const QString &login,
         .login = login,
         .displayName = displayName,
         .text = text,
+        .replyTo = replyTo,
     });
 }
 
@@ -134,10 +278,21 @@ void AutoMessages::onEvent(const Event &event)
         return;
     }
     const auto &rule = rules[*index];
-    const auto reply = fill(
-        rule.replies.at(QRandomGenerator::global()->bounded(
-            static_cast<int>(rule.replies.size()))),
-        event);
+    const auto ruleKey = cooldownKey(*index, channel);
+    const bool remember = rule.kind == Kind::Chat && rule.remember;
+    // Passed over without touching the cooldown: someone else may ask next
+    if (remember &&
+        (meantForSomeoneElse(event.text, event.replyTo, channel, ownLogin()) ||
+         this->memory_.answeredLately(ruleKey, event.login, now)))
+    {
+        return;
+    }
+    const auto random = QRandomGenerator::global()->bounded(
+        static_cast<int>(rule.replies.size()));
+    const auto reply =
+        fill(remember ? this->memory_.pickReply(ruleKey, rule.replies, random)
+                      : rule.replies.at(random),
+             event);
     if (reply.trimmed().isEmpty())
     {
         return;
@@ -155,15 +310,28 @@ void AutoMessages::onEvent(const Event &event)
 
     // Counted from now, so the waiting time cannot let a second one through
     // - and the channel stays quiet until the last of a row has gone out
-    this->lastFired_[cooldownKey(*index, channel)] = now;
+    this->lastFired_[ruleKey] = now;
+    if (remember)
+    {
+        this->memory_.answered(ruleKey, event.login, now);
+    }
     this->lastSent_[channel] = now.addMSecs(qint64(delayMs) +
                                             qint64(times - 1) * gapMs);
 
     for (int i = 0; i < times; i++)
     {
-        QTimer::singleShot(delayMs + i * gapMs, [channel, reply] {
+        const bool lookFirst = remember && i == 0;
+        QTimer::singleShot(delayMs + i * gapMs, [this, channel, reply, lookFirst,
+                                                 login = event.login, now,
+                                                 replies = rule.replies] {
             // Switched off or logged out in the meantime: say nothing
             if (!advanced::unlocked() || !isOn(channel))
+            {
+                return;
+            }
+            // Answered by someone else while this waited: nothing to add
+            if (lookFirst &&
+                this->memory_.answeredSince(channel, login, now, replies))
             {
                 return;
             }
@@ -281,6 +449,7 @@ std::vector<AutoMessages::Rule> AutoMessages::read(const QString &json)
         rule.text = o.value("text").toString();
         rule.variants = o.value("variants").toBool(false);
         rule.similar = o.value("similar").toBool(true);
+        rule.remember = o.value("remember").toBool(true);
         // ChattiFlexii: a pattern the first way of building made from words
         // is turned back into them, so it is found the new way - a question
         // mark typed then no longer has to be in the message
@@ -334,6 +503,7 @@ QString AutoMessages::write(const std::vector<Rule> &rules)
             {"cooldown", rule.cooldown},
             {"repeat", rule.repeat},
             {"repeatGap", rule.repeatGap},
+            {"remember", rule.remember},
         };
         if (!rule.text.trimmed().isEmpty())
         {

@@ -3226,6 +3226,91 @@ AutoMessages::Rule autoRule(AutoMessages::Kind kind, int minCount,
 
 }  // namespace
 
+TEST(FlexiiAutoMessages, KeepsToWhatWasSaidLately)
+{
+    const auto start = QDateTime::currentDateTimeUtc();
+    const QStringList replies{"@{user} bis aus ist ka", "@{user} bis er off is ka"};
+    AutoMessages::ChatMemory memory;
+
+    // Nothing said since the question: there is something to answer
+    memory.heard("zarbex", "jesse", "wie lange streamst du heute", start);
+    EXPECT_FALSE(memory.answeredSince("zarbex", "jesse", start, replies));
+
+    // The one who asked, and talk about something else, change nothing
+    memory.heard("zarbex", "jesse", "hallo??", start.addSecs(1));
+    memory.heard("zarbex", "other", "krasser move", start.addSecs(1));
+    EXPECT_FALSE(memory.answeredSince("zarbex", "jesse", start, replies));
+    // Another name that starts the same is not this person
+    memory.heard("zarbex", "other", "@jesse123 lol", start.addSecs(1));
+    EXPECT_FALSE(memory.answeredSince("zarbex", "jesse", start, replies));
+
+    // Someone names the person, however it is written
+    memory.heard("zarbex", "helper", "@Jesse kp", start.addSecs(2));
+    EXPECT_TRUE(memory.answeredSince("zarbex", "jesse", start, replies));
+    // ... but not before the question, and not in another channel
+    EXPECT_FALSE(memory.answeredSince("zarbex", "jesse", start.addSecs(3), replies));
+    EXPECT_FALSE(memory.answeredSince("papaplatte", "jesse", start, replies));
+
+    // Someone says what the answer says, to anyone
+    const QStringList link{"Lasst mal liebe da https://www.twitch.tv/noxstasy"};
+    memory.heard("zarbex", "x", "wie heißt kenny", start);
+    EXPECT_FALSE(memory.answeredSince("zarbex", "x", start, link));
+    memory.heard("zarbex", "y", "lasst mal LIEBE da https://www.twitch.tv/noxstasy",
+                 start.addSecs(1));
+    EXPECT_TRUE(memory.answeredSince("zarbex", "x", start, link));
+
+    // Who had this answer does not get it again for a while, others do
+    const auto key = AutoMessages::cooldownKey(1, "zarbex");
+    EXPECT_FALSE(memory.answeredLately(key, "jesse", start));
+    memory.answered(key, "Jesse", start);
+    EXPECT_TRUE(memory.answeredLately(key, "jesse", start.addSecs(599)));
+    EXPECT_FALSE(memory.answeredLately(key, "jesse", start.addSecs(600)));
+    EXPECT_FALSE(memory.answeredLately(key, "other", start.addSecs(1)));
+    EXPECT_FALSE(memory.answeredLately(AutoMessages::cooldownKey(2, "zarbex"),
+                                       "jesse", start.addSecs(1)));
+
+    // The same answer never twice in a row while there is another
+    for (int random = 0; random < 6; random++)
+    {
+        const auto first = memory.pickReply("r", replies, random);
+        EXPECT_NE(memory.pickReply("r", replies, random), first);
+    }
+    EXPECT_EQ(memory.pickReply("one", {"nur die"}, 3), "nur die");
+    EXPECT_EQ(memory.pickReply("one", {"nur die"}, 3), "nur die");
+}
+
+TEST(FlexiiAutoMessages, LeavesWhatIsMeantForSomeoneElse)
+{
+    const auto check = [](const QString &text, const QString &replyTo = {}) {
+        return AutoMessages::meantForSomeoneElse(text, replyTo, "zarbex",
+                                                 "fx_flexii");
+    };
+    EXPECT_FALSE(check("wie lange streamst du heute"));
+    EXPECT_FALSE(check("@zarbex wie lange streamst du heute"));
+    EXPECT_FALSE(check("@ZARBEX wie lange"));
+    EXPECT_FALSE(check("@FX_Flexii wie lange"));
+    EXPECT_FALSE(check("wie lange noch @freund"));
+    EXPECT_TRUE(check("@freund wie lange streamst du heute"));
+    EXPECT_TRUE(check("  @freund wie lange"));
+    // A Twitch reply counts by whom it replies to, whatever the text says
+    EXPECT_TRUE(check("wie lange noch", "freund"));
+    EXPECT_FALSE(check("wie lange noch", "zarbex"));
+}
+
+TEST(FlexiiAutoMessages, RememberingIsOnUnlessSwitchedOff)
+{
+    const auto old = AutoMessages::read(
+        R"([{"kind":"chat","text":"hallo","replies":["hi"]}])");
+    ASSERT_EQ(old.size(), 1);
+    EXPECT_TRUE(old[0].remember);
+
+    auto rules = old;
+    rules[0].remember = false;
+    const auto back = AutoMessages::read(AutoMessages::write(rules));
+    ASSERT_EQ(back.size(), 1);
+    EXPECT_FALSE(back[0].remember);
+}
+
 TEST(FlexiiAutoMessages, HighestGiftThresholdAnswers)
 {
     using Kind = AutoMessages::Kind;

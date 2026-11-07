@@ -11,6 +11,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <deque>
 #include <optional>
 #include <vector>
 
@@ -53,6 +54,8 @@ public:
         /// stem, most of them anywhere in the message. "wie lange streamst
         /// du heute" finds "wie lange heute noch" too.
         bool similar = true;
+        /// Kind::Chat: keeps to what was said lately - see ChatMemory
+        bool remember = true;
         /// Kind::Gift and Kind::Raid: from how many subs or viewers on.
         /// Of several matching rules the one with the highest wins.
         int minCount = 1;
@@ -76,11 +79,54 @@ public:
         QString displayName;
         /// Kind::Chat: what was written
         QString text;
+        /// Kind::Chat: whom the message replies to, by Twitch's reply
+        QString replyTo;
         /// Gifted subs, raiders
         int count = 0;
         /// Resub: months in total
         int months = 0;
     };
+
+    /// What was said lately, so an answer fits the talk around it: not to
+    /// someone who has had this answer, or has been answered by someone else
+    /// while it waited, and not to a message meant for another person. Kept
+    /// while the program runs. Free of the program around it, for the tests.
+    class ChatMemory
+    {
+    public:
+        void heard(const QString &channel, const QString &login,
+                   const QString &text, const QDateTime &now);
+        void answered(const QString &ruleKey, const QString &login,
+                      const QDateTime &now);
+        /// Whether this rule answered @a login in the last while
+        bool answeredLately(const QString &ruleKey, const QString &login,
+                            const QDateTime &now) const;
+        /// Whether since @a since someone else named @a login, or said what
+        /// one of @a replies says
+        bool answeredSince(const QString &channel, const QString &login,
+                           const QDateTime &since,
+                           const QStringList &replies) const;
+        /// One of @a replies, not the one last given by this rule if there
+        /// are others
+        QString pickReply(const QString &ruleKey, const QStringList &replies,
+                          int random);
+
+    private:
+        struct Said {
+            QDateTime at;
+            QString login;
+            QString text;
+        };
+        QHash<QString, std::deque<Said>> said_;
+        QHash<QString, QDateTime> answered_;
+        QHash<QString, QString> lastReply_;
+    };
+
+    /// Whether @a text, or the Twitch reply it is, talks to someone other
+    /// than the channel or yourself
+    static bool meantForSomeoneElse(const QString &text, const QString &replyTo,
+                                    const QString &channel,
+                                    const QString &ownLogin);
 
     static AutoMessages &instance();
 
@@ -92,7 +138,8 @@ public:
 
     /// From a live chat message; leaves out your own
     void onChat(const QString &channel, const QString &login,
-                const QString &displayName, const QString &text);
+                const QString &displayName, const QString &text,
+                const QString &replyTo = {});
     /// From a live sub, resub, gift or raid
     void onEvent(const Event &event);
 
@@ -144,6 +191,7 @@ public:
 private:
     AutoMessages() = default;
 
+    ChatMemory memory_;
     QHash<QString, QDateTime> lastFired_;
     /// No two answers in one channel closer than this, whatever the rules
     QHash<QString, QDateTime> lastSent_;
