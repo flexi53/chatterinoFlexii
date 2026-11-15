@@ -418,6 +418,7 @@ void me(QObject *caller, std::function<void(const Me &)> done, Failed failed)
             me.paintAngle = paint.value("angle").toInt(90);
             me.paintFirst = paint.value("first").toBool();
             me.paintGold = paint.value("gold").toBool();
+            me.paintHidden = paint.value("hidden").toBool();
             done(me);
         },
         failed);
@@ -607,7 +608,7 @@ void removeSupporter(const QString &userId, QObject *caller,
 }
 
 void setPaint(const QStringList &colors, int angle, bool first, bool gold,
-              QObject *caller, std::function<void()> done, Failed failed)
+              bool hidden, QObject *caller, std::function<void()> done, Failed failed)
 {
     auto built = request(QStringLiteral("/paint"), NetworkRequestType::Post,
                          true, failed);
@@ -624,7 +625,8 @@ void setPaint(const QStringList &colors, int angle, bool first, bool gold,
         std::move(*built).json(QJsonObject{{"colors", list},
                                            {"angle", angle},
                                            {"first", first},
-                                           {"gold", gold}}),
+                                           {"gold", gold},
+                                           {"hidden", hidden}}),
         caller,
         [done](const QJsonObject &) {
             done();

@@ -120,7 +120,8 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
     auto *paintBox = new QWidget;
     // Puts the colours kept on the server into the fields, once known
     auto fillPaint =
-        std::make_shared<std::function<void(QStringList, bool, bool, bool)>>();
+        std::make_shared<
+            std::function<void(QStringList, bool, bool, bool, bool)>>();
     {
         auto *box = new QVBoxLayout(paintBox);
         box->setContentsMargins(0, 8, 0, 0);
@@ -132,6 +133,10 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
             "ChattiFlexii zu sehen.");
         about->setWordWrap(true);
         box->addWidget(about);
+        // On or off at once, without saving - the colours stay kept
+        auto *visible = new QCheckBox("Namensfarbe zeigen");
+        visible->setChecked(true);
+        box->addWidget(visible);
         auto *row = new QHBoxLayout;
         auto *first = new QPushButton;
         auto *gradient = new QCheckBox("Verlauf zu");
@@ -170,9 +175,14 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
                         .arg(color.name(),
                              color.lightnessF() > 0.6 ? "#000" : "#fff"));
             }
-            first->setEnabled(!gold->isChecked());
-            gradient->setEnabled(!gold->isChecked());
-            second->setEnabled(gradient->isChecked() && !gold->isChecked());
+            const bool on = visible->isChecked();
+            first->setEnabled(on && !gold->isChecked());
+            gradient->setEnabled(on && !gold->isChecked());
+            second->setEnabled(on && gradient->isChecked() &&
+                               !gold->isChecked());
+            gold->setEnabled(on);
+            before->setEnabled(on);
+            preview->setEnabled(on);
             // The name as it will look
             const auto name =
                 getApp()->getAccounts()->twitch.getCurrent()->getUserName();
@@ -220,8 +230,9 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
                              });
         }
         QObject::connect(gradient, &QCheckBox::toggled, paintBox, show);
-        QObject::connect(gold, &QCheckBox::toggled, paintBox, show);
-        QObject::connect(save, &QPushButton::clicked, paintBox, [=] {
+        // While the page fills the fields from the server, nothing is sent
+        auto filling = std::make_shared<bool>(false);
+        const auto store = [=](const QString &done) {
             QStringList list{colors->first.name()};
             if (gradient->isChecked())
             {
@@ -229,17 +240,43 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
             }
             save->setEnabled(false);
             chattibadges::setPaint(
-                list, 90, before->isChecked(), gold->isChecked(), paintBox,
+                list, 90, before->isChecked(), gold->isChecked(),
+                !visible->isChecked(), paintBox,
                 [=] {
                     save->setEnabled(true);
-                    status->setText("Gespeichert - gleich in jedem "
-                                    "ChattiFlexii zu sehen.");
+                    status->setText(done);
                     getApp()->getChattiBadges()->reload();
                 },
                 [=](const QString &error) {
                     save->setEnabled(true);
                     status->setText(error);
                 });
+        };
+        QObject::connect(save, &QPushButton::clicked, paintBox, [=] {
+            store("Gespeichert - gleich in jedem ChattiFlexii zu sehen.");
+        });
+        // The switches count at once
+        QObject::connect(visible, &QCheckBox::toggled, paintBox, [=](bool on) {
+            show();
+            if (!*filling)
+            {
+                store(on ? "Deine Namensfarbe ist an."
+                         : "Deine Namensfarbe ist aus - die anderen sehen "
+                           "deinen 7TV-Paint oder deine Twitch-Farbe.");
+            }
+        });
+        QObject::connect(gold, &QCheckBox::toggled, paintBox, [=] {
+            show();
+            if (!*filling)
+            {
+                store("Gespeichert.");
+            }
+        });
+        QObject::connect(before, &QCheckBox::toggled, paintBox, [=] {
+            if (!*filling)
+            {
+                store("Gespeichert.");
+            }
         });
         QObject::connect(drop, &QPushButton::clicked, paintBox, [=] {
             chattibadges::removePaint(
@@ -253,7 +290,10 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
                 });
         });
         *fillPaint = [=](const QStringList &kept, bool first,
-                         bool isGold, bool supporter) {
+                         bool isGold, bool supporter, bool hidden) {
+            *filling = true;
+            // Nothing kept yet counts as on: the first save shows it
+            visible->setChecked(!hidden);
             before->setChecked(first);
             gold->setVisible(supporter);
             gold->setChecked(isGold && supporter);
@@ -267,6 +307,7 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
                 colors->second = QColor(kept.value(1));
             }
             show();
+            *filling = false;
         };
         show();
     }
@@ -383,7 +424,7 @@ void ChattiBadgePage::initOwnBadge(GeneralPageView &layout)
                 // Everyone who is signed in; the gold only for supporters
                 paintBox->setVisible(true);
                 (*fillPaint)(me.paintColors, me.paintFirst, me.paintGold,
-                             me.supporter);
+                             me.supporter, me.paintHidden);
                 standing->setText("Du bist Supporter - du trägst das goldene "
                                   "Badge. Danke!");
                 queueHeadWidget->setVisible(me.isAdmin);

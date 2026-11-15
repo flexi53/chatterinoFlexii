@@ -103,6 +103,8 @@ struct Me {
     bool paintFirst = false;
     /// The supporters' animated gold instead of colours
     bool paintGold = false;
+    /// Switched off: kept, but nobody sees it
+    bool paintHidden = false;
 };
 
 /// Someone an admin made a supporter
@@ -156,9 +158,9 @@ void removeSupporter(const QString &userId, QObject *caller,
                      std::function<void()> done, Failed failed);
 
 /// One's name colour: one colour, or two or three as a gradient - or for
-/// a supporter the animated gold
+/// a supporter the animated gold. Hidden keeps it without showing it.
 void setPaint(const QStringList &colors, int angle, bool first, bool gold,
-              QObject *caller, std::function<void()> done, Failed failed);
+              bool hidden, QObject *caller, std::function<void()> done, Failed failed);
 void removePaint(QObject *caller, std::function<void()> done, Failed failed);
 
 /// How to become a supporter: the Ko-fi page - empty until there is one -

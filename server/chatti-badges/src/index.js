@@ -299,7 +299,8 @@ async function handle(request, env) {
         const supporters = await readSupporters(env);
         const paints = {};
         for (const [id, paint] of Object.entries(await readPaints(env))) {
-            if (!paint.login) {
+            // Switched off by its owner: the colours stay kept for later
+            if (!paint.login || paint.hidden) {
                 continue;
             }
             const gold = Boolean(paint.gold) && id in supporters;
@@ -565,7 +566,8 @@ async function handle(request, env) {
         const angle = Math.max(0, Math.min(359, Math.round(Number(body.angle) || 90)));
         const paints = await readPaints(env);
         paints[user.id] = { login: user.login, colors, angle, gold,
-                            first: Boolean(body.first) };
+                            first: Boolean(body.first),
+                            hidden: Boolean(body.hidden) };
         await env.BADGES.put("paints", JSON.stringify(paints));
         return json({ paint: paints[user.id] });
     }
