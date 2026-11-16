@@ -9,6 +9,7 @@
 
 #include <vector>
 
+class QGridLayout;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -50,6 +51,9 @@ private:
     /// The titles used before, with their category, to take one again
     QListWidget *history_{};
     QLabel *categoryChosen_{};
+    /// The categories streamed in lately, a click away
+    QWidget *recentGames_{};
+    QGridLayout *recentGamesGrid_{};
     QPushButton *save_{};
     QTimer *searchDelay_{};
 };

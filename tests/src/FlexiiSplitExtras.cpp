@@ -31,6 +31,7 @@
 #include "messages/MessageBuilder.hpp"
 #include "mocks/BaseApplication.hpp"
 #include "providers/hallofbadges/HallOfBadges.hpp"
+#include "providers/twitch/TitleHistory.hpp"
 #include "providers/twitch/TwitchWebBadges.hpp"
 #include "singletons/Fonts.hpp"
 #include "singletons/Paths.hpp"
@@ -3549,4 +3550,44 @@ TEST(FlexiiAutoMessages, AnAdAnswerCanGoOutSeveralTimes)
         back, {.kind = AutoMessages::Kind::Ad, .channel = "zarbex"}, {},
         QDateTime::currentDateTimeUtc());
     EXPECT_TRUE(picked.has_value());
+}
+
+namespace {
+
+QJsonObject titled(const QString &title, const QString &game)
+{
+    return QJsonObject{{"title", title},
+                       {"game", game},
+                       {"gameId", game.isEmpty() ? QString() : game + "-id"}};
+}
+
+QStringList shown(const QJsonArray &list)
+{
+    QStringList out;
+    for (const auto &value : list)
+    {
+        const auto entry = value.toObject();
+        out.append(entry.value("title").toString() + "|" +
+                   entry.value("game").toString());
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST(FlexiiTitleHistory, EachTitleWithEachCategoryComesOnce)
+{
+    const QJsonArray list{titled("A", "LoL"), titled("A", "Just Chatting"),
+                          titled("A", "LoL"), titled("B", "Minecraft"),
+                          titled("A", "Just Chatting")};
+    EXPECT_EQ(shown(chatterino::titlehistory::tidy(list)),
+              (QStringList{"A|LoL", "A|Just Chatting", "B|Minecraft"}));
+}
+
+TEST(FlexiiTitleHistory, ATitleWithoutItsCategoryGoesWhereItIsKnown)
+{
+    const QJsonArray list{titled("A", ""), titled("A", "LoL"), titled("C", "")};
+    // C is only known without one, so it stays
+    EXPECT_EQ(shown(chatterino::titlehistory::tidy(list)),
+              (QStringList{"A|LoL", "C|"}));
 }

@@ -5,6 +5,7 @@
 #pragma once
 
 #include <QDateTime>
+#include <QJsonArray>
 #include <QString>
 
 #include <vector>
@@ -26,7 +27,16 @@ struct Entry {
 void note(const QString &login, const QString &title, const QString &game,
           const QString &gameId);
 
-/// What @a login streamed under, the latest first
+/// What @a login streamed under, the latest first - each title with each
+/// category once
 std::vector<Entry> entries(const QString &login);
+
+/// The categories @a login streamed in, the latest first, each once
+std::vector<Entry> games(const QString &login, int most);
+
+/// One entry per title and category, the latest first. A title seen without
+/// its category goes where the same title is known with one: Twitch tells
+/// a changed title alone, before the category comes along.
+QJsonArray tidy(const QJsonArray &list);
 
 }  // namespace chatterino::titlehistory

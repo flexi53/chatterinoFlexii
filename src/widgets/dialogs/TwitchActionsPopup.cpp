@@ -24,6 +24,9 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHideEvent>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QShowEvent>
 #include <QAction>
 #include <QTimer>
@@ -700,6 +703,20 @@ QWidget *TwitchActionsPopup::buildPredictionPage()
 
     auto *card = this->addCard(layout, QStringLiteral("Neue Wette"),
                                &this->predictionCard_);
+    // ChattiFlexii: the last ones started here, question and outcomes
+    this->predictionRecent_ = new QWidget;
+    {
+        auto *recentBox = new QVBoxLayout(this->predictionRecent_);
+        recentBox->setContentsMargins(0, 0, 0, 4);
+        recentBox->setSpacing(4);
+        recentBox->addWidget(mutedLabel(QStringLiteral(
+            "Zuletzt gestartet - ein Klick füllt sie wieder ein:")));
+        this->predictionRecentList_ = new QVBoxLayout;
+        this->predictionRecentList_->setSpacing(4);
+        recentBox->addLayout(this->predictionRecentList_);
+    }
+    card->addWidget(this->predictionRecent_);
+
     this->predictionTitle_ = new QLineEdit;
     this->predictionTitle_->setMaxLength(45);
     this->predictionTitle_->setPlaceholderText(
@@ -725,6 +742,7 @@ QWidget *TwitchActionsPopup::buildPredictionPage()
     this->quietButtons_.push_back(this->addOutcome_);
     QObject::connect(this->addOutcome_, &QPushButton::clicked, this,
                      addOutcome);
+    this->addPredictionOutcome_ = addOutcome;
     addOutcome();
     addOutcome();
     card->addWidget(this->addOutcome_, 0, Qt::AlignLeft);
@@ -748,6 +766,7 @@ QWidget *TwitchActionsPopup::buildPredictionPage()
     card->addSpacing(4);
     card->addWidget(start, 0, Qt::AlignRight);
 
+    this->showRecentPredictions();
     layout->addStretch(1);
     return page;
 }
@@ -1168,11 +1187,12 @@ void TwitchActionsPopup::createPrediction()
     QPointer<TwitchActionsPopup> self(this);
     modgql::createPrediction(
         this->channelId_, title, outcomes, this->predictionWindow_->checkedId(),
-        [self] {
+        [self, title, outcomes] {
             if (!self)
             {
                 return;
             }
+            self->rememberPrediction(title, outcomes);
             self->say(QStringLiteral("Wette gestartet - sie erscheint "
                                      "gleich im Banner."));
             self->predictionTitle_->clear();
@@ -1187,6 +1207,112 @@ void TwitchActionsPopup::createPrediction()
                 self->say(error, true);
             }
         });
+}
+
+namespace {
+
+/// How many predictions are kept for each channel
+constexpr int RECENT_PREDICTIONS = 5;
+
+QJsonObject allRecentPredictions()
+{
+    return QJsonDocument::fromJson(
+               getSettings()->recentPredictions.getValue().toUtf8())
+        .object();
+}
+
+}  // namespace
+
+void TwitchActionsPopup::rememberPrediction(const QString &title,
+                                            const QStringList &outcomes)
+{
+    if (this->channelLogin_.isEmpty())
+    {
+        return;
+    }
+    const auto login = this->channelLogin_.toLower();
+    auto everything = allRecentPredictions();
+    const auto these = QJsonArray::fromStringList(outcomes);
+    QJsonArray kept{QJsonObject{{"title", title}, {"outcomes", these}}};
+    // Started again, it moves to the top instead of coming twice
+    for (const auto &value : everything.value(login).toArray())
+    {
+        const auto entry = value.toObject();
+        if (entry.value("title").toString() == title &&
+            entry.value("outcomes").toArray() == these)
+        {
+            continue;
+        }
+        if (kept.size() < RECENT_PREDICTIONS)
+        {
+            kept.append(entry);
+        }
+    }
+    everything[login] = kept;
+    getSettings()->recentPredictions.setValue(QString::fromUtf8(
+        QJsonDocument(everything).toJson(QJsonDocument::Compact)));
+    this->showRecentPredictions();
+}
+
+void TwitchActionsPopup::showRecentPredictions()
+{
+    if (this->predictionRecentList_ == nullptr)
+    {
+        return;
+    }
+    while (auto *item = this->predictionRecentList_->takeAt(0))
+    {
+        delete item->widget();
+        delete item;
+    }
+    const auto list =
+        allRecentPredictions().value(this->channelLogin_.toLower()).toArray();
+    int shown = 0;
+    for (const auto &value : list)
+    {
+        const auto entry = value.toObject();
+        const auto title = entry.value("title").toString();
+        QStringList outcomes;
+        for (const auto &outcome : entry.value("outcomes").toArray())
+        {
+            outcomes.append(outcome.toString());
+        }
+        if (title.isEmpty())
+        {
+            continue;
+        }
+        auto *chip = new QPushButton(QStringLiteral("%1  ·  %2").arg(
+            title, outcomes.join(QStringLiteral(" / "))));
+        chip->setCursor(Qt::PointingHandCursor);
+        chip->setToolTip(title + QChar('\n') +
+                         outcomes.join(QChar('\n')));
+        chip->setStyleSheet(uistyle::quietButtonStyle());
+        // Restyled with the others while it lives
+        this->quietButtons_.push_back(chip);
+        QObject::connect(chip, &QObject::destroyed, this, [this, chip] {
+            std::erase(this->quietButtons_, chip);
+        });
+        QObject::connect(
+            chip, &QPushButton::clicked, this, [this, title, outcomes] {
+                this->predictionTitle_->setText(title);
+                while (static_cast<qsizetype>(this->predictionOutcomes_.size()) <
+                           std::min<qsizetype>(outcomes.size(), MAX_OUTCOMES))
+                {
+                    this->addPredictionOutcome_();
+                }
+                for (size_t i = 0; i < this->predictionOutcomes_.size(); ++i)
+                {
+                    const auto at = static_cast<qsizetype>(i);
+                    this->predictionOutcomes_[i]->setText(
+                        at < outcomes.size() ? outcomes[at] : QString());
+                }
+                this->say(QStringLiteral(
+                    "Eingefüllt - prüfen und „Wette starten“."));
+            });
+        this->predictionRecentList_->addWidget(chip);
+        ++shown;
+    }
+    this->predictionRecent_->setVisible(shown > 0);
 }
 
 void TwitchActionsPopup::say(const QString &text, bool error)

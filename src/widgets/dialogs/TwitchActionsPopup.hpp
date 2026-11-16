@@ -12,6 +12,7 @@
 #include <QSize>
 #include <QString>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -89,6 +90,8 @@ private:
 
     void createPoll();
     void createPrediction();
+    void showRecentPredictions();
+    void rememberPrediction(const QString &title, const QStringList &outcomes);
 
     /// Says how something went in the line at the bottom
     void say(const QString &text, bool error = false);
@@ -135,6 +138,10 @@ private:
     std::vector<QLineEdit *> predictionOutcomes_;
     QPushButton *addOutcome_{};
     QButtonGroup *predictionWindow_{};
+    /// The last predictions started here, a click fills them in again
+    QWidget *predictionRecent_{};
+    QVBoxLayout *predictionRecentList_{};
+    std::function<void()> addPredictionOutcome_;
 
     /// The size and place it came up with
     QSize shownSize_;

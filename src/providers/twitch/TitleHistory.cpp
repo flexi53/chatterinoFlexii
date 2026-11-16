@@ -10,13 +10,14 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 
 namespace chatterino::titlehistory {
 
 namespace {
 
-/// Enough to scroll back a few weeks
-constexpr int KEEP = 30;
+/// Enough to scroll back a few weeks, now that each title comes once
+constexpr int KEEP = 40;
 
 QJsonObject all()
 {
@@ -26,6 +27,40 @@ QJsonObject all()
 }
 
 }  // namespace
+
+QJsonArray tidy(const QJsonArray &list)
+{
+    QSet<QString> withGame;
+    for (const auto &value : list)
+    {
+        const auto entry = value.toObject();
+        if (!entry.value("game").toString().isEmpty())
+        {
+            withGame.insert(entry.value("title").toString());
+        }
+    }
+    QJsonArray out;
+    QSet<QString> seen;
+    for (const auto &value : list)
+    {
+        const auto entry = value.toObject();
+        const auto title = entry.value("title").toString();
+        const auto game = entry.value("game").toString();
+        if (title.trimmed().isEmpty() ||
+            (game.isEmpty() && withGame.contains(title)))
+        {
+            continue;
+        }
+        const auto key = title + QChar('\n') + game;
+        if (seen.contains(key))
+        {
+            continue;
+        }
+        seen.insert(key);
+        out.append(entry);
+    }
+    return out;
+}
 
 void note(const QString &login, const QString &title, const QString &game,
           const QString &gameId)
@@ -37,25 +72,63 @@ void note(const QString &login, const QString &title, const QString &game,
     // Settings are written in the GUI thread
     runInGuiThread([login = login.toLower(), title, game, gameId] {
         auto everything = all();
-        auto list = everything.value(login).toArray();
-        const auto last = list.isEmpty() ? QJsonObject()
-                                         : list.first().toObject();
-        if (last.value("title").toString() == title &&
-            last.value("game").toString() == game)
+        const auto before = everything.value(login).toArray();
+        auto list = tidy(before);
+        // A title alone keeps the category it was seen with
+        auto category = game;
+        auto categoryId = gameId;
+        if (category.isEmpty())
         {
+            for (const auto &value : list)
+            {
+                const auto entry = value.toObject();
+                if (entry.value("title").toString() == title &&
+                    !entry.value("game").toString().isEmpty())
+                {
+                    category = entry.value("game").toString();
+                    categoryId = entry.value("gameId").toString();
+                    break;
+                }
+            }
+        }
+        const auto top = list.isEmpty() ? QJsonObject()
+                                        : list.first().toObject();
+        if (top.value("title").toString() == title &&
+            top.value("game").toString() == category)
+        {
+            // Nothing new - only written when the old list needed tidying
+            if (list.size() != before.size())
+            {
+                everything[login] = list;
+                getSettings()->titleHistory.setValue(QString::fromUtf8(
+                    QJsonDocument(everything).toJson(QJsonDocument::Compact)));
+            }
             return;
         }
-        list.prepend(QJsonObject{
+        // Used again: it moves to the top instead of coming twice
+        QJsonArray kept;
+        for (const auto &value : list)
+        {
+            const auto entry = value.toObject();
+            const auto sameTitle = entry.value("title").toString() == title;
+            const auto entryGame = entry.value("game").toString();
+            if (sameTitle && (entryGame == category || entryGame.isEmpty()))
+            {
+                continue;
+            }
+            kept.append(entry);
+        }
+        kept.prepend(QJsonObject{
             {"title", title},
-            {"game", game},
-            {"gameId", gameId},
+            {"game", category},
+            {"gameId", categoryId},
             {"seen", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
         });
-        while (list.size() > KEEP)
+        while (kept.size() > KEEP)
         {
-            list.removeLast();
+            kept.removeLast();
         }
-        everything[login] = list;
+        everything[login] = kept;
         getSettings()->titleHistory.setValue(QString::fromUtf8(
             QJsonDocument(everything).toJson(QJsonDocument::Compact)));
     });
@@ -64,7 +137,7 @@ void note(const QString &login, const QString &title, const QString &game,
 std::vector<Entry> entries(const QString &login)
 {
     std::vector<Entry> result;
-    for (const auto &value : all().value(login.toLower()).toArray())
+    for (const auto &value : tidy(all().value(login.toLower()).toArray()))
     {
         const auto entry = value.toObject();
         result.push_back({
@@ -74,6 +147,27 @@ std::vector<Entry> entries(const QString &login)
             .seen = QDateTime::fromString(entry.value("seen").toString(),
                                           Qt::ISODate),
         });
+    }
+    return result;
+}
+
+std::vector<Entry> games(const QString &login, int most)
+{
+    std::vector<Entry> result;
+    QSet<QString> seen;
+    for (const auto &entry : entries(login))
+    {
+        if (entry.game.isEmpty() || entry.gameId.isEmpty() ||
+            seen.contains(entry.game))
+        {
+            continue;
+        }
+        seen.insert(entry.game);
+        result.push_back(entry);
+        if (static_cast<int>(result.size()) >= most)
+        {
+            break;
+        }
     }
     return result;
 }

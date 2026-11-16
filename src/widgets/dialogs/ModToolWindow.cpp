@@ -172,6 +172,10 @@ QPushButton *ModToolWindow::quietButton(const QString &text)
     button->setCursor(Qt::PointingHandCursor);
     button->setStyleSheet(uistyle::quietButtonStyle());
     this->quietButtons_.push_back(button);
+    // Some are built again, like the recent categories: gone is gone here too
+    QObject::connect(button, &QObject::destroyed, this, [this, button] {
+        std::erase(this->quietButtons_, button);
+    });
     return button;
 }
 

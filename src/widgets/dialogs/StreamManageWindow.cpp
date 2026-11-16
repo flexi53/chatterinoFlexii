@@ -7,6 +7,7 @@
 #include "providers/twitch/api/ModGql.hpp"
 #include "providers/twitch/TitleHistory.hpp"
 
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -63,6 +64,19 @@ StreamManageWindow::StreamManageWindow(const QString &channelLogin,
     box->addWidget(new QLabel(QStringLiteral("<b>Kategorie</b>")));
     this->categoryChosen_ = this->mutedLabel();
     box->addWidget(this->categoryChosen_);
+    // ChattiFlexii: what was streamed lately, without searching for it
+    this->recentGames_ = new QWidget;
+    {
+        auto *recentBox = new QVBoxLayout(this->recentGames_);
+        recentBox->setContentsMargins(0, 0, 0, 0);
+        recentBox->setSpacing(4);
+        recentBox->addWidget(this->mutedLabel(
+            QStringLiteral("Zuletzt gestreamt - ein Klick nimmt sie:")));
+        this->recentGamesGrid_ = new QGridLayout;
+        this->recentGamesGrid_->setSpacing(6);
+        recentBox->addLayout(this->recentGamesGrid_);
+    }
+    box->addWidget(this->recentGames_);
     this->categorySearch_ = new QLineEdit;
     this->categorySearch_->setPlaceholderText(
         QStringLiteral("Andere Kategorie suchen …"));
@@ -187,6 +201,34 @@ void StreamManageWindow::showRole()
 
 void StreamManageWindow::showHistory()
 {
+    // The categories, two to a row - the names can be long
+    while (auto *item = this->recentGamesGrid_->takeAt(0))
+    {
+        delete item->widget();
+        delete item;
+    }
+    const auto games = titlehistory::games(this->channelLogin_, 6);
+    for (int i = 0; i < static_cast<int>(games.size()); ++i)
+    {
+        const auto &entry = games[i];
+        auto *chip = this->quietButton(entry.game);
+        chip->setToolTip(entry.game);
+        QObject::connect(chip, &QPushButton::clicked, this, [this, entry] {
+            if (this->title_->isReadOnly())
+            {
+                return;
+            }
+            this->chosen_ = {entry.gameId, entry.game, {}};
+            this->categoryChosen_->setText(
+                QStringLiteral("Neu: <b>%1</b>")
+                    .arg(entry.game.toHtmlEscaped()));
+            this->say(QStringLiteral(
+                "Übernommen - mit „Übernehmen“ speichern."));
+        });
+        this->recentGamesGrid_->addWidget(chip, i / 2, i % 2);
+    }
+    this->recentGames_->setVisible(!games.empty());
+
     this->history_->clear();
     const auto list = titlehistory::entries(this->channelLogin_);
     for (const auto &entry : list)
@@ -291,8 +333,13 @@ void StreamManageWindow::save()
         }
         self->save_->setEnabled(true);
         self->say(QStringLiteral("Übernommen."));
+        // Left alone, the category is the one it had
+        const auto keptGame = self->chosen_.id.isEmpty() ? self->info_.gameName
+                                                         : self->chosen_.name;
+        const auto keptId = self->chosen_.id.isEmpty() ? self->info_.gameId
+                                                       : self->chosen_.id;
         titlehistory::note(self->channelLogin_, self->title_->text().trimmed(),
-                           self->chosen_.name, self->chosen_.id);
+                           keptGame, keptId);
         self->load();
         QTimer::singleShot(200, self, [self] {
             if (self)

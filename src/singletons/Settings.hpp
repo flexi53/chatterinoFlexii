@@ -1375,6 +1375,10 @@ public:
     /// Whom each channel last gave a shoutout and raided, as JSON - the
     /// newest first, see TargetWindow
     QStringSetting recentTargets = {"/twitchExtras/recentTargets", ""};
+    /// The predictions each channel started last, question and outcomes,
+    /// as JSON - the newest first, see TwitchActionsPopup
+    QStringSetting recentPredictions = {"/twitchExtras/recentPredictions",
+                                        ""};
     /// Aussehen -> Tabs: the tab follows the channel watched in the browser,
     /// as the Chatterino browser extension says which one that is
     BoolSetting tabFollowsBrowser = {"/ui/tabs/followBrowser", false};
