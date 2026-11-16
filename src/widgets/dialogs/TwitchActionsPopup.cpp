@@ -479,8 +479,14 @@ void TwitchActionsPopup::buildHead(QVBoxLayout *layout)
     this->name_->setFontStyle(FontStyle::UiMediumBold);
     this->name_->setPadding(QMargins(0, 0, 0, 0));
     who->addWidget(this->name_);
+    // Your own channel says so, not "Mod"
+    const auto own = [&] {
+        const auto channel = this->channel_.lock();
+        return channel != nullptr && channel->isBroadcaster();
+    }();
     this->details_ = mutedLabel(
-        this->moderates_
+        own ? QStringLiteral("#%1 · dein Kanal").arg(this->channelLogin_)
+        : this->moderates_
             ? QStringLiteral("#%1 · du bist hier Mod").arg(this->channelLogin_)
             : QStringLiteral("#%1").arg(this->channelLogin_));
     who->addWidget(this->details_);

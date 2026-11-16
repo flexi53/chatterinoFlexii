@@ -218,6 +218,46 @@ QString explain(const QString &error)
     {
         return QStringLiteral("Es läuft schon eine.");
     }
+    // Twitch's own codes, in words - the code stays at the end for asking
+    if (error.contains("CHANNEL_POINTS_NOT_ENABLED", Qt::CaseInsensitive))
+    {
+        return QStringLiteral(
+            "In diesem Kanal sind Kanalpunkte aus - Wetten gehen nur mit "
+            "Kanalpunkten, also bei Affiliates und Partnern. (%1)")
+            .arg(error);
+    }
+    if (error.contains("AUTOMOD", Qt::CaseInsensitive))
+    {
+        return QStringLiteral("AutoMod hat den Text abgelehnt - anders "
+                              "formulieren. (%1)")
+            .arg(error);
+    }
+    if (error.contains("INVALID", Qt::CaseInsensitive))
+    {
+        return QStringLiteral("Twitch nimmt den Text so nicht an - Länge und "
+                              "Zeichen prüfen. (%1)")
+            .arg(error);
+    }
+    if (error.contains("ELIGIBLE", Qt::CaseInsensitive) ||
+        error.contains("AFFILIATE", Qt::CaseInsensitive) ||
+        error.contains("PARTNER", Qt::CaseInsensitive))
+    {
+        return QStringLiteral("Das gibt es bei Twitch nur für Affiliates und "
+                              "Partner. (%1)")
+            .arg(error);
+    }
+    if (error.compare("UNKNOWN", Qt::CaseInsensitive) == 0)
+    {
+        return QStringLiteral(
+            "Twitch hat ohne Grund abgelehnt. Umfragen und Wetten gehen nur "
+            "in Kanälen von Affiliates und Partnern - dort kurz warten und "
+            "nochmal. (UNKNOWN)");
+    }
+    if (!error.contains(' '))
+    {
+        // A bare code is still better said as what it is
+        return QStringLiteral("Twitch hat abgelehnt: %1").arg(error);
+    }
     return error;
 }
 

@@ -736,8 +736,12 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
             vbox.emplace<Label>("").assign(&this->ui_.subageLabel);
             vbox.emplace<Label>("").assign(&this->ui_.formerNamesLabel);
             this->ui_.formerNamesLabel->setVisible(false);
+            // ChattiFlexii: long lines end in "…" instead of setting how
+            // narrow the card may get - the whole line is in the tooltip
+            this->ui_.formerNamesLabel->setShouldElide(true);
             vbox.emplace<Label>("").assign(&this->ui_.lastChatLabel);
             this->ui_.lastChatLabel->setVisible(false);
+            this->ui_.lastChatLabel->setShouldElide(true);
             vbox.emplace<Label>("").assign(&this->ui_.modRecordLabel);
             this->ui_.modRecordLabel->setVisible(false);
             vbox.emplace<PaintRow>().assign(&this->ui_.paintRow);
@@ -1961,8 +1965,9 @@ void UserInfoPopup::updateUserData()
                 const auto former = namehistory::formerNames(names, login);
                 this->ui_.formerNamesLabel->setText(u"Früher: "_s + former);
                 this->ui_.formerNamesLabel->setToolTip(
-                    u"Frühere Namen des Accounts, wie logs.zonian.dev sie in "
-                    u"den Chats gesehen hat"_s);
+                    u"Früher: "_s + former +
+                    u"\n\nFrühere Namen des Accounts, wie logs.zonian.dev sie "
+                    u"in den Chats gesehen hat"_s);
                 this->ui_.formerNamesLabel->setVisible(!former.isEmpty());
             },
             [](const QString &) {});
