@@ -393,12 +393,24 @@ void MessageLayoutContainer::paintElements(QPainter &painter,
 }
 
 bool MessageLayoutContainer::paintAnimatedElements(QPainter &painter,
-                                                   qreal yOffset) const
+                                                   qreal yOffset,
+                                                   QRegion *area) const
 {
     bool anyAnimatedElement = false;
     for (const auto &element : this->elements_)
     {
-        anyAnimatedElement |= element->paintAnimated(painter, yOffset);
+        if (element->paintAnimated(painter, yOffset))
+        {
+            anyAnimatedElement = true;
+            if (area != nullptr)
+            {
+                // A little around it, for a paint's shadow
+                *area += element->getRect()
+                             .translated(0, yOffset)
+                             .toAlignedRect()
+                             .adjusted(-4, -4, 4, 4);
+            }
+        }
     }
     return anyAnimatedElement;
 }

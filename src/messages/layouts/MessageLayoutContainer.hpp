@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <QRegion>
+
 #include "common/Common.hpp"
 #include "common/FlagsEnum.hpp"
 #include "messages/MessageFlag.hpp"
@@ -85,7 +87,9 @@ struct MessageLayoutContainer {
      * Paint the animated elements in this message
      * @returns true if this container contains at least one animated element
      */
-    bool paintAnimatedElements(QPainter &painter, qreal yOffset) const;
+    /// @a area, when given, gets the spot of each animated element drawn
+    bool paintAnimatedElements(QPainter &painter, qreal yOffset,
+                               QRegion *area = nullptr) const;
 
     /**
      * Paint the selection for this container

@@ -805,6 +805,11 @@ void ChannelView::queueUpdate(const QRect &area)
     this->update(area);
 }
 
+void ChannelView::queueUpdate(const QRegion &area)
+{
+    this->update(area);
+}
+
 void ChannelView::invalidateBuffers()
 {
     this->bufferInvalidationQueued_ = true;
@@ -1891,8 +1896,10 @@ void ChannelView::drawMessages(QPainter &painter, const QRect &area)
                                                 : QColor(255, 255, 255, 16);
     }
 
-    // using QRect here, because we can only request updates with a rect
-    QRect animationArea;
+    // ChattiFlexii: the spots of the animated elements themselves - a rect
+    // from the first to the last animated message made a busy chat draw
+    // all of itself fifty times a second
+    QRegion animationArea;
     auto areaContainsY = [&area](auto y) {
         return y >= area.y() && y < area.y() + area.height();
     };
@@ -1954,21 +1961,8 @@ void ChannelView::drawMessages(QPainter &painter, const QRect &area)
             }
             if (paintResult.hasAnimatedElements)
             {
-                if (animationArea.isNull())
-                {
-                    animationArea = QRect{
-                        0,
-                        ctx.y,
-                        layout->getWidth(),
-                        layout->getHeight(),
-                    };
-                }
-                else
-                {
-                    animationArea.setBottom((ctx.y + layout->getHeight()));
-                    animationArea.setWidth(
-                        std::max(layout->getWidth(), animationArea.width()));
-                }
+                // Drawn with the slide, so the spots are where they are seen
+                animationArea += paintResult.animatedArea;
             }
 
             if (this->highlightedMessage_ == layout)

@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <QRegion>
+
 #include "common/FlagsEnum.hpp"
 #include "messages/layouts/MessageLayoutContext.hpp"
 #include "messages/LimitedQueue.hpp"
@@ -105,6 +107,7 @@ public:
 
     void queueUpdate();
     void queueUpdate(const QRect &area);
+    void queueUpdate(const QRegion &area);
     Scrollbar &getScrollBar();
 
     QString getSelectedText();
@@ -355,7 +358,7 @@ private:
 
     /// Tracks the area of animated elements in the last full repaint.
     /// If this is empty (QRect::isEmpty()), no animated element is shown.
-    QRect animationArea_;
+    QRegion animationArea_;
 
     bool pausable_ = false;
     QTimer pauseTimer_;

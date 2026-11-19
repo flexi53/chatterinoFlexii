@@ -10,6 +10,7 @@
 #include "messages/layouts/MessageLayoutContainer.hpp"
 
 #include <QPixmap>
+#include <QRegion>
 
 #include <cinttypes>
 #include <memory>
@@ -40,6 +41,9 @@ using MessageLayoutFlags = FlagsEnum<MessageLayoutFlag>;
 
 struct MessagePaintResult {
     bool hasAnimatedElements = false;
+    /// ChattiFlexii: where the animated elements were drawn, so only those
+    /// spots are drawn again on the next frame instead of the whole view
+    QRegion animatedArea;
 };
 
 class MessageLayout

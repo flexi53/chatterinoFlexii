@@ -256,8 +256,8 @@ MessagePaintResult MessageLayout::paint(const MessagePaintContext &ctx)
     ctx.painter.drawPixmap(QPoint{0, ctx.y}, *pixmap);
 
     // draw gif emotes
-    result.hasAnimatedElements =
-        this->container_.paintAnimatedElements(ctx.painter, ctx.y);
+    result.hasAnimatedElements = this->container_.paintAnimatedElements(
+        ctx.painter, ctx.y, &result.animatedArea);
 
     // draw disabled
     if (this->message_->flags.has(MessageFlag::Disabled))
