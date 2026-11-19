@@ -394,6 +394,13 @@ ModAssistantPage::ModAssistantPage(Part part)
         "Ein Timeout oder Bann aus dem Alarm-Fenster bekommt einen Grund "
         "mit, den die Person sieht - etwa „Bitte nicht spammen“. Welcher, "
         "stellst du im Reiter der jeweiligen Alarm-Art ein."));
+    general->addWidget(this->createCheckBox(
+        "Grund vorschlagen (Feld vorausfüllen)",
+        getSettings()->modAlertPrefillReason,
+        "An: das Feld „Grund“ im Alarm-Fenster kommt mit dem Grund der "
+        "Alarm-Art. Aus: es bleibt leer, und ohne Eintrag geht der Timeout "
+        "oder Bann ohne Grund raus - tippen oder „Vorlagen“ geht trotzdem. "
+        "Derselbe Schalter steht als „vorschlagen“ in jedem Alarm-Fenster."));
     {
         // ChattiFlexii: reasons to pick from in the alert window
         auto *templates =

@@ -42,6 +42,7 @@
 #include "util/WidgetHelpers.hpp"
 
 #include <QGraphicsDropShadowEffect>
+#include <QCheckBox>
 #include <QFrame>
 #include <QSizeGrip>
 #include <QEvent>
@@ -579,6 +580,36 @@ ModAlertPopup::ModAlertPopup(QString channel, QString login, QWidget *parent)
             "Einstellungen → Mod-Alarme → Allgemein."));
         templates->setVisible(!reasonTemplates().isEmpty());
         row->addWidget(templates);
+
+        // Whether the field comes filled in - the same switch as in the
+        // settings, so every open window follows
+        auto *prefill = new QCheckBox(QStringLiteral("vorschlagen"));
+        prefill->setToolTip(QStringLiteral(
+            "An: das Feld kommt mit dem Grund für diese Alarm-Art. Aus: es "
+            "bleibt leer - tippen oder eine Vorlage nehmen geht trotzdem. "
+            "Gilt für alle Alarm-Fenster, auch unter Einstellungen → "
+            "Mod-Alarme → Allgemein."));
+        prefill->setChecked(getSettings()->modAlertPrefillReason);
+        row->addWidget(prefill);
+        QObject::connect(prefill, &QCheckBox::toggled, this, [](bool on) {
+            if (getSettings()->modAlertPrefillReason != on)
+            {
+                getSettings()->modAlertPrefillReason = on;
+            }
+        });
+        getSettings()->modAlertPrefillReason.connect(
+            [this, prefill](const bool &on, auto) {
+                if (prefill->isChecked() != on)
+                {
+                    prefill->setChecked(on);
+                }
+                // A reason typed or picked here stays as it is
+                if (!this->reasonEdited_)
+                {
+                    this->reasonEdit_->setText(this->reasonText());
+                }
+            },
+            this->signalHolder_, false);
         QObject::connect(templates, &QPushButton::clicked, this,
                          [this, templates] {
                              QMenu menu(this);
@@ -1631,6 +1662,10 @@ void ModAlertPopup::warn()
 QString ModAlertPopup::reasonText() const
 {
     const auto *settings = getSettings();
+    if (!settings->modAlertPrefillReason)
+    {
+        return {};
+    }
     switch (this->kind_)
     {
         case Kind::RepeatedMessage:

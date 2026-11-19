@@ -586,6 +586,10 @@ public:
     /// ChattiFlexii: a reason sent along with the timeout or ban an alert
     /// window gives - the person sees it - one per kind of alert
     BoolSetting modAlertSendReason = {"/moderation/alerts/sendReason", true};
+    /// Whether the reason field comes filled in with the kind's reason, or
+    /// empty for typing one or picking a template - also in the window itself
+    BoolSetting modAlertPrefillReason = {"/moderation/alerts/prefillReason",
+                                         true};
     QStringSetting modAlertReasonRepeat = {"/moderation/alerts/reasonRepeat",
                                            "Bitte nicht spammen"};
     QStringSetting modAlertReasonEmote = {"/moderation/alerts/reasonEmote",
