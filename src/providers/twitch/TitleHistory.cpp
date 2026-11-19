@@ -19,11 +19,22 @@ namespace {
 /// Enough to scroll back a few weeks, now that each title comes once
 constexpr int KEEP = 40;
 
-QJsonObject all()
+/// Read from the setting once and kept: it is hundreds of kilobytes, and
+/// every channel's stream update looks at it. Only touched on the GUI thread.
+QJsonObject &all()
 {
-    return QJsonDocument::fromJson(
-               getSettings()->titleHistory.getValue().toUtf8())
-        .object();
+    static QJsonObject everything = QJsonDocument::fromJson(
+                                        getSettings()->titleHistory.getValue()
+                                            .toUtf8())
+                                        .object();
+    return everything;
+}
+
+void save(const QString &login, const QJsonArray &list)
+{
+    all()[login] = list;
+    getSettings()->titleHistory.setValue(QString::fromUtf8(
+        QJsonDocument(all()).toJson(QJsonDocument::Compact)));
 }
 
 }  // namespace
@@ -71,8 +82,17 @@ void note(const QString &login, const QString &title, const QString &game,
     }
     // Settings are written in the GUI thread
     runInGuiThread([login = login.toLower(), title, game, gameId] {
-        auto everything = all();
-        const auto before = everything.value(login).toArray();
+        const auto before = all().value(login).toArray();
+        // The common case, seen with every stream update: nothing new
+        if (!before.isEmpty())
+        {
+            const auto top = before.first().toObject();
+            if (top.value("title").toString() == title &&
+                (top.value("game").toString() == game || game.isEmpty()))
+            {
+                return;
+            }
+        }
         auto list = tidy(before);
         // A title alone keeps the category it was seen with
         auto category = game;
@@ -99,9 +119,7 @@ void note(const QString &login, const QString &title, const QString &game,
             // Nothing new - only written when the old list needed tidying
             if (list.size() != before.size())
             {
-                everything[login] = list;
-                getSettings()->titleHistory.setValue(QString::fromUtf8(
-                    QJsonDocument(everything).toJson(QJsonDocument::Compact)));
+                save(login, list);
             }
             return;
         }
@@ -128,9 +146,7 @@ void note(const QString &login, const QString &title, const QString &game,
         {
             kept.removeLast();
         }
-        everything[login] = kept;
-        getSettings()->titleHistory.setValue(QString::fromUtf8(
-            QJsonDocument(everything).toJson(QJsonDocument::Compact)));
+        save(login, kept);
     });
 }
 
