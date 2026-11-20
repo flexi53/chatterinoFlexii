@@ -2515,9 +2515,62 @@ void clipRules(const QString &channelLogin,
         .execute();
 }
 
-void channelDrops(const QString &channelLogin,
-                  std::function<void(std::vector<Drop>)> onDone,
-                  Failed onError)
+namespace {
+
+std::vector<Drop> dropsOfChannel(const QJsonObject &data)
+{
+    std::vector<Drop> drops;
+    for (const auto &value : data.value("channel")
+                                 .toObject()
+                                 .value("viewerDropCampaigns")
+                                 .toArray())
+    {
+        const auto campaign = value.toObject();
+        for (const auto &dropValue : campaign.value("timeBasedDrops").toArray())
+        {
+            const auto drop = dropValue.toObject();
+            const auto self = drop.value("self").toObject();
+            const auto benefit = drop.value("benefitEdges")
+                                     .toArray()
+                                     .at(0)
+                                     .toObject()
+                                     .value("benefit")
+                                     .toObject();
+            // The drop's own name says which of several alike rewards it
+            // is - "Sub 2 Emote" - the reward's often not
+            auto name = drop.value("name").toString();
+            if (name.isEmpty())
+            {
+                name = benefit.value("name").toString();
+            }
+            drops.push_back({
+                .campaignId = campaign.value("id").toString(),
+                .dropId = drop.value("id").toString(),
+                .campaignImageUrl = campaign.value("imageURL").toString(),
+                .campaign = campaign.value("name").toString(),
+                .game = campaign.value("game")
+                            .toObject()
+                            .value("displayName")
+                            .toString(),
+                .name = name,
+                .imageUrl = benefit.value("imageAssetURL").toString(),
+                .required = drop.value("requiredMinutesWatched").toInt(),
+                .watched = self.value("currentMinutesWatched").toInt(),
+                .requiredSubs = drop.value("requiredSubs").toInt(),
+                .subs = self.value("currentSubs").toInt(),
+                .instanceId = self.value("dropInstanceID").toString(),
+                .claimed = self.value("isClaimed").toBool(),
+                .endsAt = QDateTime::fromString(
+                    campaign.value("endAt").toString(), Qt::ISODate),
+            });
+        }
+    }
+    return drops;
+}
+
+void publicChannelDrops(const QString &channelLogin,
+                        std::function<void(std::vector<Drop>, bool)> onDone,
+                        Failed onError)
 {
     static const auto *query = R"(
         query ChattiChannelDrops($login: String!) {
@@ -2538,57 +2591,63 @@ void channelDrops(const QString &channelLogin,
         .json(QJsonObject{{"query", query},
                           {"variables", QJsonObject{{"login", channelLogin}}}})
         .onSuccess([onDone](const NetworkResult &result) {
-            std::vector<Drop> drops;
-            for (const auto &value : result.parseJson()
-                                         .value("data")
-                                         .toObject()
-                                         .value("channel")
-                                         .toObject()
-                                         .value("viewerDropCampaigns")
-                                         .toArray())
-            {
-                const auto campaign = value.toObject();
-                for (const auto &dropValue :
-                     campaign.value("timeBasedDrops").toArray())
-                {
-                    const auto drop = dropValue.toObject();
-                    const auto benefit = drop.value("benefitEdges")
-                                             .toArray()
-                                             .at(0)
-                                             .toObject()
-                                             .value("benefit")
-                                             .toObject();
-                    // The drop's own name says which of several alike
-                    // rewards it is - "Sub 2 Emote" - the reward's often not
-                    auto name = drop.value("name").toString();
-                    if (name.isEmpty())
-                    {
-                        name = benefit.value("name").toString();
-                    }
-                    drops.push_back({
-                        .campaignId = campaign.value("id").toString(),
-                        .dropId = drop.value("id").toString(),
-                        .campaignImageUrl =
-                            campaign.value("imageURL").toString(),
-                        .campaign = campaign.value("name").toString(),
-                        .game = campaign.value("game")
-                                    .toObject()
-                                    .value("displayName")
-                                    .toString(),
-                        .name = name,
-                        .imageUrl = benefit.value("imageAssetURL").toString(),
-                        .required =
-                            drop.value("requiredMinutesWatched").toInt(),
-                        .requiredSubs = drop.value("requiredSubs").toInt(),
-                        .endsAt = QDateTime::fromString(
-                            campaign.value("endAt").toString(), Qt::ISODate),
-                    });
-                }
-            }
-            onDone(std::move(drops));
+            onDone(dropsOfChannel(
+                       result.parseJson().value("data").toObject()),
+                   false);
         })
         .onError([onError](const NetworkResult &result) {
             onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+}  // namespace
+
+void channelDrops(const QString &channelLogin,
+                  std::function<void(std::vector<Drop>, bool)> onDone,
+                  Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        publicChannelDrops(channelLogin, std::move(onDone), std::move(onError));
+        return;
+    }
+    // Logged in, the same question also says how far you are with each -
+    // watched, subs gifted, taken - straight from Twitch
+    static const auto *query = R"(
+        query ChattiMyChannelDrops($login: String!) {
+            channel(name: $login) {
+                viewerDropCampaigns {
+                    id name endAt imageURL game { displayName }
+                    timeBasedDrops {
+                        id name requiredMinutesWatched requiredSubs
+                        benefitEdges { benefit { name imageAssetURL } }
+                        self {
+                            currentMinutesWatched currentSubs
+                            dropInstanceID isClaimed
+                        }
+                    }
+                }
+            }
+        }
+    )";
+    gqlRequest({{"query", query},
+                {"variables", QJsonObject{{"login", channelLogin}}}},
+               true)
+        .onSuccess([channelLogin, onDone, onError](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto data = answer.value("data").toObject();
+            if (data.value("channel").isObject())
+            {
+                onDone(dropsOfChannel(data), true);
+                return;
+            }
+            qCWarning(chatterinoTwitch)
+                << "Own channel drops failed:" << errorOf(answer, {});
+            publicChannelDrops(channelLogin, onDone, onError);
+        })
+        .onError([channelLogin, onDone, onError](const NetworkResult &) {
+            publicChannelDrops(channelLogin, onDone, onError);
         })
         .execute();
 }

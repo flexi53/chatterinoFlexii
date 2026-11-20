@@ -7,6 +7,7 @@
 #include "common/network/NetworkRequest.hpp"
 #include "common/network/NetworkResult.hpp"
 
+#include <QGraphicsOpacityEffect>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QHash>
@@ -113,62 +114,22 @@ void DropsWindow::load()
         return;
     }
 
-    // What the channel offers - public - and then, with the Twitch app
-    // login, how far you are with each
+    // What the channel offers, and - logged in - how far you are with each
     modgql::channelDrops(
         this->channel_,
-        [self](std::vector<modgql::Drop> offered) {
+        [self](const std::vector<modgql::Drop> &drops, bool mine) {
             if (!self)
             {
                 return;
             }
-            if (!modgql::currentLogin().has_value())
+            self->reload_->setEnabled(true);
+            self->fill(drops);
+            if (!mine && !drops.empty())
             {
-                self->reload_->setEnabled(true);
-                self->fill(offered);
-                if (!offered.empty())
-                {
-                    self->say(QStringLiteral(
-                        "Deinen Fortschritt siehst du mit der Anmeldung "
-                        "unter Einstellungen → Twitch-Extras."));
-                }
-                return;
+                self->say(QStringLiteral(
+                    "Deinen Fortschritt siehst du mit der Anmeldung unter "
+                    "Einstellungen → Twitch-Extras."));
             }
-            modgql::dropsInProgress(
-                [self, offered](const std::vector<modgql::Drop> &mine) mutable {
-                    if (!self)
-                    {
-                        return;
-                    }
-                    QHash<QString, const modgql::Drop *> byId;
-                    for (const auto &drop : mine)
-                    {
-                        byId.insert(drop.dropId, &drop);
-                    }
-                    for (auto &drop : offered)
-                    {
-                        if (const auto *own = byId.value(drop.dropId))
-                        {
-                            drop.watched = own->watched;
-                            drop.subs = own->subs;
-                            drop.instanceId = own->instanceId;
-                            drop.claimed = own->claimed;
-                        }
-                    }
-                    self->reload_->setEnabled(true);
-                    self->fill(offered);
-                },
-                [self, offered](const QString &error) {
-                    if (!self)
-                    {
-                        return;
-                    }
-                    self->reload_->setEnabled(true);
-                    self->fill(offered);
-                    self->say(QStringLiteral("Fortschritt nicht geladen: ") +
-                                  error,
-                              true);
-                });
         },
         failed);
 }
@@ -200,8 +161,30 @@ void DropsWindow::picture(QLabel *label, const QString &url, int size)
         .execute();
 }
 
-void DropsWindow::fill(const std::vector<modgql::Drop> &drops)
+void DropsWindow::fill(const std::vector<modgql::Drop> &given)
 {
+    // What is done goes to the end of its campaign - still there, out of
+    // the way of what is left
+    auto drops = given;
+    QStringList campaigns;
+    for (const auto &drop : drops)
+    {
+        if (!campaigns.contains(drop.campaignId + drop.campaign))
+        {
+            campaigns.push_back(drop.campaignId + drop.campaign);
+        }
+    }
+    std::ranges::stable_sort(drops, [&campaigns](const modgql::Drop &a,
+                                                 const modgql::Drop &b) {
+        const auto ca = campaigns.indexOf(a.campaignId + a.campaign);
+        const auto cb = campaigns.indexOf(b.campaignId + b.campaign);
+        if (ca != cb)
+        {
+            return ca < cb;
+        }
+        return !a.claimed && b.claimed;
+    });
+
     // Everything but the stretch at the end goes
     while (this->list_->count() > 1)
     {
@@ -292,6 +275,12 @@ void DropsWindow::fill(const std::vector<modgql::Drop> &drops)
                                  this->claim(drop, claim);
                              });
             line->addWidget(claim, 0, Qt::AlignVCenter);
+        }
+        if (drop.claimed)
+        {
+            auto *dim = new QGraphicsOpacityEffect(row);
+            dim->setOpacity(0.5);
+            row->setGraphicsEffect(dim);
         }
         this->list_->insertWidget(at++, row);
     }

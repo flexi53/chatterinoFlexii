@@ -868,7 +868,7 @@ void SplitInput::checkDrops()
     QPointer<SplitInput> self(this);
     modgql::channelDrops(
         login,
-        [self, login](const std::vector<modgql::Drop> &offered) {
+        [self, login](const std::vector<modgql::Drop> &offered, bool) {
             if (!self || self->dropsLogin_ != login)
             {
                 return;
@@ -898,32 +898,13 @@ void SplitInput::checkDrops()
             {
                 self->updateInputButtons();
             }
-            // Whether one of yours is done - only with the Twitch app login
-            if (!modgql::currentLogin().has_value())
-            {
-                return;
-            }
-            modgql::dropsInProgress(
-                [self, login](const std::vector<modgql::Drop> &drops) {
-                    if (!self || self->dropsLogin_ != login)
-                    {
-                        return;
-                    }
-                    // Only what counts here - a drop of another game's
-                    // campaign is no reason to light up in this channel
-                    QStringList here;
-                    for (const auto &drop : self->dropOffered_)
-                    {
-                        here.push_back(drop.dropId);
-                    }
-                    self->dropReady_ = std::ranges::any_of(
-                        drops, [&here](const modgql::Drop &drop) {
-                            return drop.claimable() &&
-                                   here.contains(drop.dropId);
-                        });
-                    self->showDrops();
-                },
-                [](const QString &) {});
+            // Whether one of yours here is done - known with the Twitch
+            // app login
+            self->dropReady_ = std::ranges::any_of(
+                offered, [](const modgql::Drop &drop) {
+                    return drop.claimable();
+                });
+            self->showDrops();
         },
         [](const QString &) {});
 }

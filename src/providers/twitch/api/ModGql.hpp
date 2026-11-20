@@ -379,9 +379,10 @@ void clipRules(const QString &channelLogin,
 
 /// The drops of every campaign watching @a channelLogin counts towards right
 /// now - Twitch's own choice, as its drops button in the chat shows them.
-/// Public, asked without a login, so without your progress.
+/// With the Twitch app login they come with your progress, and the flag
+/// says so; without, or where Twitch would not say, they come bare.
 void channelDrops(const QString &channelLogin,
-                  std::function<void(std::vector<Drop>)> onDone,
+                  std::function<void(std::vector<Drop>, bool)> onDone,
                   Failed onError);
 
 void deleteModComment(const QString &channelId, const QString &commentId,
