@@ -7,6 +7,7 @@
 #include "controllers/moderation/ModerationAssistant.hpp"
 #include "singletons/Settings.hpp"
 #include "util/FormatTime.hpp"
+#include "widgets/helper/WindowPlaces.hpp"
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -189,6 +190,9 @@ ModerationAssistantPopup::ModerationAssistantPopup(const QString &channel,
     });
 
     this->refresh();
+
+    // ChattiFlexii: as big and where it was last dragged to
+    windowplaces::remember(this, QStringLiteral("modAssistant"));
 }
 
 void ModerationAssistantPopup::refresh()

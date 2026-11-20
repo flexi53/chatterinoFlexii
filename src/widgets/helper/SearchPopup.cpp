@@ -22,6 +22,7 @@
 #include "singletons/WindowManager.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/splits/Split.hpp"
+#include "widgets/helper/WindowPlaces.hpp"
 
 #include <QHBoxLayout>
 #include <QLineEdit>
@@ -87,6 +88,9 @@ SearchPopup::SearchPopup(QWidget *parent, Split *split)
     this->addShortcuts();
 
     this->themeChangedEvent();
+
+    // ChattiFlexii: as big and where it was last dragged to
+    windowplaces::remember(this, QStringLiteral("search"));
 }
 
 void SearchPopup::addShortcuts()

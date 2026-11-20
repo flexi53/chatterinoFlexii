@@ -9,6 +9,7 @@
 #include "widgets/buttons/SvgButton.hpp"
 #include "widgets/helper/CmdDeleteKeyFilter.hpp"
 #include "widgets/MarkdownLabel.hpp"
+#include "widgets/helper/WindowPlaces.hpp"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -344,6 +345,9 @@ EditUserNotesDialog::EditUserNotesDialog(QWidget *parent)
     });
 
     this->themeChangedEvent();
+
+    // ChattiFlexii: as big and where it was last dragged to
+    windowplaces::remember(this, QStringLiteral("notes"));
 }
 
 void EditUserNotesDialog::setNotes(const QString &notes)

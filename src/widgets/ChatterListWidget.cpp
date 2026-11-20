@@ -13,6 +13,7 @@
 #include "singletons/Fonts.hpp"
 #include "singletons/Theme.hpp"
 #include "util/Helpers.hpp"
+#include "widgets/helper/WindowPlaces.hpp"
 
 #include <QLabel>
 #include <QLineEdit>
@@ -395,6 +396,9 @@ ChatterListWidget::ChatterListWidget(const TwitchChannel *twitchChannel,
 
     this->setStyleSheet(this->theme->splits.input.styleSheet);
     this->setLayout(dockVbox);
+
+    // ChattiFlexii: as big and where it was last dragged to
+    windowplaces::remember(this, QStringLiteral("chatters"));
 }
 
 }  // namespace chatterino

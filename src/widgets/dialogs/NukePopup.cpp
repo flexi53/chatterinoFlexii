@@ -9,6 +9,7 @@
 #include "messages/Message.hpp"
 #include "providers/twitch/TwitchBadge.hpp"
 #include "singletons/Theme.hpp"
+#include "widgets/helper/WindowPlaces.hpp"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -175,6 +176,9 @@ NukePopup::NukePopup(ChannelPtr channel, QString phrase, int seconds,
     });
     buttons->addWidget(go);
     layout->addLayout(buttons);
+
+    // ChattiFlexii: as big and where it was last dragged to
+    windowplaces::remember(this, QStringLiteral("nuke"));
 }
 
 void NukePopup::give()

@@ -1043,6 +1043,8 @@ set(SOURCE_FILES
         widgets/helper/ScalingSpacerItem.hpp
         widgets/helper/ScrollbarHighlight.cpp
         widgets/helper/ScrollbarHighlight.hpp
+        widgets/helper/WindowPlaces.cpp
+        widgets/helper/WindowPlaces.hpp
         widgets/helper/SearchPopup.cpp
         widgets/helper/SearchPopup.hpp
         widgets/helper/SettingsDialogTab.cpp

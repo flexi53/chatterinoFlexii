@@ -43,6 +43,7 @@
 #include "widgets/settingspages/PluginsPage.hpp"
 #include "widgets/settingspages/TransferPage.hpp"
 #include "widgets/settingspages/TwitchExtrasPage.hpp"
+#include "widgets/helper/WindowPlaces.hpp"
 
 #include <QApplication>
 #include <QDialogButtonBox>
@@ -148,6 +149,9 @@ SettingsDialog::SettingsDialog(QWidget *parent)
                                            this->clearShortcuts();
                                            this->addShortcuts();
                                        });
+
+    // ChattiFlexii: as big and where it was last dragged to
+    windowplaces::remember(this, QStringLiteral("settings"));
 }
 
 void SettingsDialog::addShortcuts()

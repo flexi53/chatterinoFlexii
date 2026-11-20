@@ -21,6 +21,7 @@
 #include "widgets/Scrollbar.hpp"
 #include "widgets/splits/Split.hpp"
 #include "widgets/splits/SplitInput.hpp"
+#include "widgets/helper/WindowPlaces.hpp"
 
 #include <QCheckBox>
 
@@ -190,6 +191,9 @@ ReplyThreadPopup::ReplyThreadPopup(bool closeAutomatically, Split *split)
         layers->addWidget(new InvisibleSizeGrip(this), 0, 0,
                           Qt::AlignRight | Qt::AlignBottom);
     }
+
+    // ChattiFlexii: as big and where it was last dragged to
+    windowplaces::remember(this, QStringLiteral("thread"));
 }
 
 void ReplyThreadPopup::setThread(std::shared_ptr<MessageThread> thread)
