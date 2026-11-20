@@ -9,6 +9,7 @@
 
 #include <vector>
 
+class QLabel;
 class QPushButton;
 class QVBoxLayout;
 
@@ -21,12 +22,18 @@ namespace chatterino {
 class DropsWindow : public ModToolWindow
 {
 public:
-    explicit DropsWindow(QWidget *parent);
+    /// With @a channelLogin, the drops watching that channel counts towards,
+    /// as twitch.tv's drops button shows them; without, all of yours
+    explicit DropsWindow(QWidget *parent, const QString &channelLogin = {});
 
 private:
     void load();
     void fill(const std::vector<modgql::Drop> &drops);
     void claim(const modgql::Drop &drop, QPushButton *button);
+    /// Twitch's picture at @a url into @a label, @a size wide and high
+    void picture(QLabel *label, const QString &url, int size);
+
+    QString channel_;
 
     QVBoxLayout *list_{};
     QPushButton *reload_{};

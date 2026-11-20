@@ -152,12 +152,20 @@ pajlada::Signals::Signal<QString, qint64> &balanceChanged();
 /// ChattiFlexii: one drop of a campaign you are watching towards - what it
 /// gives, how far you are, and whether it can be had now
 struct Drop {
+    /// Twitch's ids, to match a channel's campaigns with your progress
+    QString campaignId;
+    QString dropId;
+    /// The campaign's own picture, as twitch.tv shows it at the top
+    QString campaignImageUrl;
     QString campaign;
     QString game;
     QString name;
     QString imageUrl;
     int required = 0;
     int watched = 0;
+    /// Drops earned by gifting or buying subs rather than watching
+    int requiredSubs = 0;
+    int subs = 0;
     /// What Twitch claims it under, once it is earned
     QString instanceId;
     bool claimed = false;
@@ -369,10 +377,12 @@ struct ClipRules {
 void clipRules(const QString &channelLogin,
                std::function<void(ClipRules)> onDone, Failed onError);
 
-/// The names of the drop campaigns @a channelLogin counts towards right now,
-/// empty for none - public, asked without a login
+/// The drops of every campaign watching @a channelLogin counts towards right
+/// now - Twitch's own choice, as its drops button in the chat shows them.
+/// Public, asked without a login, so without your progress.
 void channelDrops(const QString &channelLogin,
-                  std::function<void(QStringList)> onDone, Failed onError);
+                  std::function<void(std::vector<Drop>)> onDone,
+                  Failed onError);
 
 void deleteModComment(const QString &channelId, const QString &commentId,
                       Done onDone, Failed onError);

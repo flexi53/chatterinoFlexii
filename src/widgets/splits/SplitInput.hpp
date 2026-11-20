@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "messages/Message.hpp"
+#include "providers/twitch/api/ModGql.hpp"
 #include "widgets/BaseWidget.hpp"
 
 #include <QHBoxLayout>
@@ -26,6 +27,7 @@
 #include <chrono>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include <memory>
 
@@ -198,6 +200,7 @@ protected:
     QString dropsCheckedFor_;
     QString dropsLogin_;
     QStringList dropCampaigns_;
+    std::vector<modgql::Drop> dropOffered_;
     bool dropReady_ = false;
     QTimer dropsTimer_;
     QString gifCheckedFor_;

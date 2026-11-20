@@ -30,6 +30,7 @@
 #include "widgets/buttons/AlertMuteButton.hpp"
 #include "widgets/buttons/AutoMessageButton.hpp"
 #include "widgets/buttons/TwitchActionsButton.hpp"
+#include "widgets/dialogs/DropsWindow.hpp"
 #include "widgets/buttons/BadgeButton.hpp"
 #include "widgets/buttons/SavedButton.hpp"
 #include "widgets/buttons/SubBadgeButton.hpp"
@@ -357,9 +358,11 @@ void SplitInput::initLayout()
         this->ui_.dropsButton->hide();
         QObject::connect(this->ui_.dropsButton, &Button::leftClicked, this,
                          [this] {
-                             getApp()->getCommands()->execCommand(
-                                 QStringLiteral("/drops"),
-                                 this->split_->getChannel(), false);
+                             // The drops of this channel, as twitch.tv's
+                             // button shows them - /drops shows all of yours
+                             auto *window = new DropsWindow(
+                                 this->window(), this->dropsLogin_);
+                             window->showNear(this);
                          });
         this->dropsTimer_.setInterval(std::chrono::minutes(10));
         QObject::connect(&this->dropsTimer_, &QTimer::timeout, this, [this] {
@@ -865,13 +868,22 @@ void SplitInput::checkDrops()
     QPointer<SplitInput> self(this);
     modgql::channelDrops(
         login,
-        [self, login](const QStringList &names) {
+        [self, login](const std::vector<modgql::Drop> &offered) {
             if (!self || self->dropsLogin_ != login)
             {
                 return;
             }
+            QStringList names;
+            for (const auto &drop : offered)
+            {
+                if (!names.contains(drop.campaign))
+                {
+                    names.push_back(drop.campaign);
+                }
+            }
             const bool changed = names != self->dropCampaigns_;
             self->dropCampaigns_ = names;
+            self->dropOffered_ = offered;
             if (names.isEmpty())
             {
                 self->dropReady_ = false;
@@ -897,9 +909,17 @@ void SplitInput::checkDrops()
                     {
                         return;
                     }
+                    // Only what counts here - a drop of another game's
+                    // campaign is no reason to light up in this channel
+                    QStringList here;
+                    for (const auto &drop : self->dropOffered_)
+                    {
+                        here.push_back(drop.dropId);
+                    }
                     self->dropReady_ = std::ranges::any_of(
-                        drops, [](const modgql::Drop &drop) {
-                            return drop.claimable();
+                        drops, [&here](const modgql::Drop &drop) {
+                            return drop.claimable() &&
+                                   here.contains(drop.dropId);
                         });
                     self->showDrops();
                 },

@@ -989,12 +989,13 @@ void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
             currentUser {
                 inventory {
                     dropCampaignsInProgress {
-                        name endAt game { displayName }
+                        id name endAt imageURL game { displayName }
                         timeBasedDrops {
-                            name requiredMinutesWatched
+                            id name requiredMinutesWatched requiredSubs
                             benefitEdges { benefit { name imageAssetURL } }
                             self {
-                                currentMinutesWatched dropInstanceID isClaimed
+                                currentMinutesWatched currentSubs
+                                dropInstanceID isClaimed
                             }
                         }
                     }
@@ -1040,6 +1041,10 @@ void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
                         name = drop.value("name").toString();
                     }
                     drops.push_back({
+                        .campaignId = campaign.value("id").toString(),
+                        .dropId = drop.value("id").toString(),
+                        .campaignImageUrl =
+                            campaign.value("imageURL").toString(),
                         .campaign = campaign.value("name").toString(),
                         .game = campaign.value("game")
                                     .toObject()
@@ -1050,6 +1055,8 @@ void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
                         .required =
                             drop.value("requiredMinutesWatched").toInt(),
                         .watched = self.value("currentMinutesWatched").toInt(),
+                        .requiredSubs = drop.value("requiredSubs").toInt(),
+                        .subs = self.value("currentSubs").toInt(),
                         .instanceId = self.value("dropInstanceID").toString(),
                         .claimed = self.value("isClaimed").toBool(),
                         .endsAt = QDateTime::fromString(
@@ -2509,11 +2516,20 @@ void clipRules(const QString &channelLogin,
 }
 
 void channelDrops(const QString &channelLogin,
-                  std::function<void(QStringList)> onDone, Failed onError)
+                  std::function<void(std::vector<Drop>)> onDone,
+                  Failed onError)
 {
     static const auto *query = R"(
         query ChattiChannelDrops($login: String!) {
-            channel(name: $login) { viewerDropCampaigns { id name } }
+            channel(name: $login) {
+                viewerDropCampaigns {
+                    id name endAt imageURL game { displayName }
+                    timeBasedDrops {
+                        id name requiredMinutesWatched requiredSubs
+                        benefitEdges { benefit { name imageAssetURL } }
+                    }
+                }
+            }
         }
     )";
     NetworkRequest(QUrl(GQL_URL), NetworkRequestType::Post)
@@ -2522,7 +2538,7 @@ void channelDrops(const QString &channelLogin,
         .json(QJsonObject{{"query", query},
                           {"variables", QJsonObject{{"login", channelLogin}}}})
         .onSuccess([onDone](const NetworkResult &result) {
-            QStringList names;
+            std::vector<Drop> drops;
             for (const auto &value : result.parseJson()
                                          .value("data")
                                          .toObject()
@@ -2531,13 +2547,45 @@ void channelDrops(const QString &channelLogin,
                                          .value("viewerDropCampaigns")
                                          .toArray())
             {
-                const auto name = value.toObject().value("name").toString();
-                if (!name.isEmpty() && !names.contains(name))
+                const auto campaign = value.toObject();
+                for (const auto &dropValue :
+                     campaign.value("timeBasedDrops").toArray())
                 {
-                    names.push_back(name);
+                    const auto drop = dropValue.toObject();
+                    const auto benefit = drop.value("benefitEdges")
+                                             .toArray()
+                                             .at(0)
+                                             .toObject()
+                                             .value("benefit")
+                                             .toObject();
+                    // The drop's own name says which of several alike
+                    // rewards it is - "Sub 2 Emote" - the reward's often not
+                    auto name = drop.value("name").toString();
+                    if (name.isEmpty())
+                    {
+                        name = benefit.value("name").toString();
+                    }
+                    drops.push_back({
+                        .campaignId = campaign.value("id").toString(),
+                        .dropId = drop.value("id").toString(),
+                        .campaignImageUrl =
+                            campaign.value("imageURL").toString(),
+                        .campaign = campaign.value("name").toString(),
+                        .game = campaign.value("game")
+                                    .toObject()
+                                    .value("displayName")
+                                    .toString(),
+                        .name = name,
+                        .imageUrl = benefit.value("imageAssetURL").toString(),
+                        .required =
+                            drop.value("requiredMinutesWatched").toInt(),
+                        .requiredSubs = drop.value("requiredSubs").toInt(),
+                        .endsAt = QDateTime::fromString(
+                            campaign.value("endAt").toString(), Qt::ISODate),
+                    });
                 }
             }
-            onDone(names);
+            onDone(std::move(drops));
         })
         .onError([onError](const NetworkResult &result) {
             onError("Netzwerkfehler: " + result.formatError());
