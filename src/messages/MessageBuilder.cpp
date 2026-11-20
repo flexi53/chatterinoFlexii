@@ -1954,6 +1954,30 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
 
         builder.addWords(splits, twitchEmotes, textState);
     }
+
+    // ChattiFlexii: power-ups bought with bits look as on twitch.tv - the
+    // last emote of a gigantified message big, a message effect as its
+    // colours behind the line
+    if (args.channelPointRewardId == "gigantified-emote-message")
+    {
+        for (auto it = builder->elements.rbegin();
+             it != builder->elements.rend(); ++it)
+        {
+            if (auto *emote = dynamic_cast<EmoteElement *>(it->get()))
+            {
+                emote->setGiant(3.0);
+                break;
+            }
+        }
+    }
+    if (args.channelPointRewardId == "animated-message")
+    {
+        builder->effect = tags.value("animation-id").toString();
+        if (builder->effect.isEmpty())
+        {
+            builder->effect = QStringLiteral("effect");
+        }
+    }
     for (const auto &gif : gifs)
     {
         const auto title = content.left(gif.end + 1).mid(gif.start).trimmed();

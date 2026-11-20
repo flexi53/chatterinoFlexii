@@ -88,6 +88,8 @@ void TwitchActionsButton::setChannel(const QString &channelLogin)
     this->channel_ = channel;
     this->balance_.reset();
     this->pointsName_.clear();
+    this->channelId_.clear();
+    this->claimId_.clear();
     this->setIcon({});
     this->refreshTooltip();
     this->fitWidth();
@@ -126,10 +128,63 @@ void TwitchActionsButton::fetch()
             {
                 self->setIcon(points.iconUrl);
                 self->pointsName_ = points.name;
+                self->setClaim(points.channelId, points.claimId);
                 self->refreshTooltip();
             }
         },
         [](const QString &) {});
+}
+
+void TwitchActionsButton::setClaim(const QString &channelId,
+                                   const QString &claimId)
+{
+    this->channelId_ = channelId;
+    if (claimId == this->claimId_)
+    {
+        return;
+    }
+    this->claimId_ = claimId;
+    this->refreshTooltip();
+    this->update();
+}
+
+bool TwitchActionsButton::claimBonus()
+{
+    if (this->claimId_.isEmpty() || this->channelId_.isEmpty())
+    {
+        return false;
+    }
+    if (this->claiming_)
+    {
+        return true;
+    }
+    this->claiming_ = true;
+    QPointer<TwitchActionsButton> self(this);
+    modgql::claimBonus(
+        this->channel_, this->channelId_, this->claimId_,
+        [self, claim = this->claimId_](qint64) {
+            if (!self)
+            {
+                return;
+            }
+            self->claiming_ = false;
+            if (self->claimId_ == claim)
+            {
+                self->setClaim(self->channelId_, {});
+            }
+        },
+        [self](const QString &error) {
+            if (!self)
+            {
+                return;
+            }
+            self->claiming_ = false;
+            // Gone already - taken on twitch.tv, say: forget it and ask anew
+            self->setClaim(self->channelId_, {});
+            self->setToolTip("Bonus nicht abgeholt: " + error);
+            self->fetch();
+        });
+    return true;
 }
 
 void TwitchActionsButton::setIcon(const QString &url)
@@ -167,6 +222,13 @@ void TwitchActionsButton::refreshTooltip()
         this->setToolTip(QStringLiteral(
             "Kanalpunkte, und als Mod Umfragen und Vorhersagen starten. "
             "Braucht die Anmeldung unter Einstellungen → Twitch-Extras."));
+        return;
+    }
+    if (!this->claimId_.isEmpty())
+    {
+        this->setToolTip(QStringLiteral(
+            "Bonus-Truhe da - klicken zum Abholen. Danach öffnet ein Klick "
+            "wieder die Belohnungen."));
         return;
     }
     if (this->balance_)
@@ -224,8 +286,11 @@ void TwitchActionsButton::paintContent(QPainter &painter)
     QColor text = theme->messages.textColors.regular;
     text.setAlpha(this->mouseOver() ? 255 : 210);
     // The colour Twitch gives its points, a touch deeper on a light theme
+    const bool chest = !this->claimId_.isEmpty();
     const QColor coinColor =
-        theme->isLightTheme() ? QColor("#7a3fd1") : QColor("#bf94ff");
+        chest ? (theme->isLightTheme() ? QColor("#b07d00") : QColor("#f5c542"))
+        : theme->isLightTheme() ? QColor("#7a3fd1")
+                                : QColor("#bf94ff");
 
     const QRectF whole(this->rect());
     const qreal side =
@@ -238,7 +303,7 @@ void TwitchActionsButton::paintContent(QPainter &painter)
         auto pill = whole.adjusted(1 * scale, 3 * scale, -1 * scale,
                                    -3 * scale);
         QColor fill = coinColor;
-        fill.setAlpha(this->mouseOver() ? 55 : 32);
+        fill.setAlpha(this->mouseOver() ? (chest ? 90 : 55) : (chest ? 70 : 32));
         painter.setPen(Qt::NoPen);
         painter.setBrush(fill);
         painter.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2);
@@ -251,8 +316,13 @@ void TwitchActionsButton::paintContent(QPainter &painter)
         coin.moveCenter(whole.center());
     }
 
+    // A chest waiting outshines the coin
+    if (chest)
+    {
+        this->paintChest(painter, coin);
+    }
     // The channel's own picture for its points, where it has one
-    if (!this->icon_.isNull())
+    else if (!this->icon_.isNull())
     {
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
         const auto size =
@@ -296,6 +366,36 @@ void TwitchActionsButton::paintCoin(QPainter &painter, const QRectF &coin,
     painter.setPen(Qt::NoPen);
     const auto dot = ring.width() * 0.16;
     painter.drawEllipse(ring.center(), dot, dot);
+}
+
+void TwitchActionsButton::paintChest(QPainter &painter, const QRectF &box) const
+{
+    // A small gift box as twitch.tv draws it: body, lid, ribbon
+    const QColor gold("#f5c542");
+    const QColor dark("#8a5a00");
+    const auto w = box.width();
+    const QRectF lid(box.left() + w * 0.08, box.top() + w * 0.22, w * 0.84,
+                     w * 0.24);
+    const QRectF body(box.left() + w * 0.16, lid.bottom(), w * 0.68,
+                      box.bottom() - lid.bottom() - w * 0.06);
+    QPen pen(dark);
+    pen.setWidthF(std::max(1.0, 1.0 * this->scale()));
+    painter.setPen(pen);
+    painter.setBrush(gold);
+    painter.drawRoundedRect(body, w * 0.06, w * 0.06);
+    painter.drawRoundedRect(lid, w * 0.06, w * 0.06);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(dark);
+    const QRectF ribbon(box.center().x() - w * 0.06, lid.top(), w * 0.12,
+                        body.bottom() - lid.top());
+    painter.drawRect(ribbon);
+    // The bow on top
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    painter.drawEllipse(QRectF(box.center().x() - w * 0.24, box.top() + w * 0.04,
+                               w * 0.22, w * 0.18));
+    painter.drawEllipse(QRectF(box.center().x() + w * 0.02, box.top() + w * 0.04,
+                               w * 0.22, w * 0.18));
 }
 
 }  // namespace chatterino

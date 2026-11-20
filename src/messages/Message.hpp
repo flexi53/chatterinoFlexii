@@ -80,6 +80,9 @@ struct Message {
     QStringList externalBadges;
 
     std::shared_ptr<QColor> highlightColor;
+    /// ChattiFlexii: the Twitch message effect bought for it with bits -
+    /// "simmer", "rainbow-eclipse", "cosmic-abyss" - empty for none
+    QString effect;
     // Each reply holds a reference to the thread. When every reply is dropped,
     // the reply thread will be cleaned up by the TwitchChannel.
     // The root of the thread does not have replyThread set.

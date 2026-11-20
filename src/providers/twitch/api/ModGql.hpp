@@ -85,6 +85,9 @@ struct ChannelPoints {
     /// where they are just Kanalpunkte
     QString name;
     std::vector<Reward> rewards;
+    /// The bonus chest twitch.tv offers beside the chat while you watch,
+    /// empty while there is none
+    QString claimId;
 };
 
 /// One message as Twitch keeps it for the moderators of a channel
@@ -375,6 +378,11 @@ void addModComment(const QString &channelId, const QString &targetId,
 void channelPoints(const QString &channelLogin,
                    std::function<void(ChannelPoints)> onPoints,
                    Failed onError);
+/// Opens the bonus chest @a claimId in @a channelLogin; hands back the
+/// balance after it
+void claimBonus(const QString &channelLogin, const QString &channelId,
+                const QString &claimId, std::function<void(qint64)> onDone,
+                Failed onError);
 /// The channel's subscriber emotes, to pick one to unlock
 void subEmotes(const QString &channelId,
                std::function<void(std::vector<SubEmote>)> onEmotes,

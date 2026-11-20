@@ -831,6 +831,14 @@ void channelPoints(const QString &channelLogin,
                                  .toObject()
                                  .value("balance")
                                  .toInteger();
+            points.claimId = channel.value("self")
+                                 .toObject()
+                                 .value("communityPoints")
+                                 .toObject()
+                                 .value("availableClaim")
+                                 .toObject()
+                                 .value("id")
+                                 .toString();
             points.name = settings.value("name").toString();
             const auto icon = settings.value("image").toObject();
             points.iconUrl = icon.value("url4x").toString(
@@ -914,6 +922,53 @@ void channelPoints(const QString &channelLogin,
                               });
             balanceChanged().invoke(channelLogin.toLower(), points.balance);
             onPoints(std::move(points));
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
+void claimBonus(const QString &channelLogin, const QString &channelId,
+                const QString &claimId, std::function<void(qint64)> onDone,
+                Failed onError)
+{
+    if (saved().accessToken.isEmpty())
+    {
+        onError("Nicht bei Twitch angemeldet.");
+        return;
+    }
+    static const auto *mutation = R"(
+        mutation ChattiClaimBonus($input: ClaimCommunityPointsInput!) {
+            claimCommunityPoints(input: $input) {
+                currentPoints error { code }
+            }
+        }
+    )";
+    const QJsonObject input{{"channelID", channelId}, {"claimID", claimId}};
+    gqlRequest({{"query", mutation}, {"variables", QJsonObject{{"input", input}}}},
+               true)
+        .onSuccess([channelLogin, onDone, onError](const NetworkResult &result) {
+            const auto answer = firstAnswer(result.parseJsonValue());
+            const auto error = errorOf(answer, "claimCommunityPoints");
+            if (!error.isEmpty())
+            {
+                qCWarning(chatterinoTwitch)
+                    << "Mod GQL claimCommunityPoints failed:" << error;
+                onError(explain(error));
+                return;
+            }
+            const auto balance = answer.value("data")
+                                     .toObject()
+                                     .value("claimCommunityPoints")
+                                     .toObject()
+                                     .value("currentPoints")
+                                     .toInteger(-1);
+            if (balance >= 0)
+            {
+                balanceChanged().invoke(channelLogin.toLower(), balance);
+            }
+            onDone(balance);
         })
         .onError([onError](const NetworkResult &result) {
             onError("Netzwerkfehler: " + result.formatError());

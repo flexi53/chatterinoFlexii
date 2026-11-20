@@ -549,6 +549,10 @@ public:
                         const MessageLayoutContext &ctx) override;
     EmotePtr getEmote() const;
 
+    /// ChattiFlexii: drawn @a factor times its size - a gigantified emote,
+    /// bought with bits
+    void setGiant(qreal factor);
+
     std::unique_ptr<MessageElement> clone() const override;
 
     QJsonObject toJson() const override;
@@ -560,6 +564,8 @@ protected:
 
 private:
     void ensureText(bool asFallback);
+
+    qreal giant_ = 1.0;
 
     std::unique_ptr<TextElement> textElement_;
     MessageColor textColor_;

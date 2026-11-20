@@ -35,7 +35,21 @@ struct Release {
 
 /// Newest first. Add to the top when something lands that is worth telling
 /// the user about; everything above what they last saw is shown at once.
-const std::array<Release, 23> RELEASES{{
+const std::array<Release, 24> RELEASES{{
+    {"20 November 2026",
+     "20. November 2026",
+     {
+         "Bonus-Truhe: Bietet twitch.tv dir beim Zuschauen Bonus-Punkte an, "
+         "wird der Kanalpunkte-Knopf neben der Eingabe golden und zeigt eine "
+         "Truhe. Ein Klick holt sie ab, der nächste öffnet wieder die "
+         "Belohnungen. Braucht die Anmeldung unter Twitch-Extras.",
+         "Power-ups sehen aus wie auf twitch.tv: Ein „gigantisches“ Emote "
+         "ist groß zu sehen, und eine Nachricht mit Effekt trägt dessen "
+         "Farben.",
+         "ChattiFlexii braucht weniger Rechenleistung: Animierte Emotes und "
+         "Paints zeichnen nur noch sich selbst neu statt große Teile des "
+         "Chats.",
+     }},
     {"29 October 2026",
      "27. bis 29. Oktober 2026",
      {

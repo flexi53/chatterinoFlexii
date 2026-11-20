@@ -351,6 +351,11 @@ EmotePtr EmoteElement::getEmote() const
     return this->emote_;
 }
 
+void EmoteElement::setGiant(qreal factor)
+{
+    this->giant_ = std::max<qreal>(1.0, factor);
+}
+
 void EmoteElement::addToContainer(MessageLayoutContainer &container,
                                   const MessageLayoutContext &ctx)
 {
@@ -361,8 +366,9 @@ void EmoteElement::addToContainer(MessageLayoutContainer &container,
 
     if (ctx.flags.has(MessageElementFlag::EmoteImage))
     {
-        auto image =
-            this->emote_->images.getImageOrLoaded(container.getImageScale());
+        // Big, it wants the sharpest picture there is
+        auto image = this->emote_->images.getImageOrLoaded(
+            this->giant_ > 1.0 ? 4.0F : container.getImageScale());
 
         if (image->isEmpty())
         {
@@ -372,7 +378,8 @@ void EmoteElement::addToContainer(MessageLayoutContainer &container,
         {
             auto emoteScale = getSettings()->emoteScale.getValue();
 
-            auto size = image->size() * container.getScale() * emoteScale;
+            auto size = image->size() * container.getScale() * emoteScale *
+                        this->giant_;
 
             container.addElement(this->makeImageLayoutElement(image, size));
             return;
@@ -399,6 +406,7 @@ std::unique_ptr<MessageElement> EmoteElement::clone() const
     auto el = std::make_unique<EmoteElement>(this->emote_, this->getFlags(),
                                              this->textColor_);
     el->cloneFrom(*this);
+    el->giant_ = this->giant_;
     return el;
 }
 

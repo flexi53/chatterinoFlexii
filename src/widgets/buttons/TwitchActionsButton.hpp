@@ -36,6 +36,10 @@ public:
     /// "1.412.345" - the whole number, with the dots between thousands
     static QString pointsText(qint64 points);
 
+    /// Opens the bonus chest when there is one - true if it did, so the
+    /// click is spent on that and not on the window
+    bool claimBonus();
+
 protected:
     void paintContent(QPainter &painter) override;
     /// A new font needs a new width
@@ -53,6 +57,9 @@ private:
     /// Twitch's own coin, filling @a coin
     void paintCoin(QPainter &painter, const QRectF &coin,
                    const QColor &color) const;
+    /// The bonus chest, gold, filling @a box
+    void paintChest(QPainter &painter, const QRectF &box) const;
+    void setClaim(const QString &channelId, const QString &claimId);
 
     QString channel_;
     std::optional<qint64> balance_;
@@ -61,6 +68,11 @@ private:
     QPixmap icon_;
     /// What the channel calls its points, empty for Kanalpunkte
     QString pointsName_;
+    /// Where the chest is to be opened, and the chest itself - empty
+    /// while twitch.tv offers none
+    QString channelId_;
+    QString claimId_;
+    bool claiming_ = false;
     bool loggedIn_ = false;
     QSize baseSize_;
     QTimer refresh_;

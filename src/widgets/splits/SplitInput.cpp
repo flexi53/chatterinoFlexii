@@ -435,6 +435,11 @@ void SplitInput::initLayout()
     // split - a second click brings it back to the front
     QObject::connect(this->ui_.twitchActionsButton, &Button::leftClicked,
                      [this] {
+                         // A bonus chest waiting takes the click
+                         if (this->ui_.twitchActionsButton->claimBonus())
+                         {
+                             return;
+                         }
                          this->openTwitchActions();
                      });
     // Twitch's GIF picker, a window of its own

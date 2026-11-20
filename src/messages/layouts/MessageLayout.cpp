@@ -23,11 +23,55 @@
 
 #include <QApplication>
 #include <QDebug>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QtGlobal>
 #include <QThread>
 
 namespace chatterino {
+
+namespace {
+
+/// The colours of Twitch's message effects, from left to right
+void paintEffect(QPainter &painter, const QRectF &area, const QString &effect)
+{
+    QLinearGradient gradient(area.topLeft(), area.topRight());
+    const int alpha = 110;
+    auto stop = [&](qreal at, const char *color) {
+        QColor c(color);
+        c.setAlpha(alpha);
+        gradient.setColorAt(at, c);
+    };
+    if (effect == u"simmer")
+    {
+        stop(0.0, "#ff3d00");
+        stop(0.5, "#ff8a00");
+        stop(1.0, "#ffd000");
+    }
+    else if (effect == u"rainbow-eclipse")
+    {
+        stop(0.0, "#ff4d4d");
+        stop(0.2, "#ffb84d");
+        stop(0.4, "#f5f04d");
+        stop(0.6, "#4dff88");
+        stop(0.8, "#4db8ff");
+        stop(1.0, "#b84dff");
+    }
+    else if (effect == u"cosmic-abyss")
+    {
+        stop(0.0, "#1a0b4a");
+        stop(0.5, "#5a1fb8");
+        stop(1.0, "#0b4a9e");
+    }
+    else
+    {
+        stop(0.0, "#9147ff");
+        stop(1.0, "#ff4fd8");
+    }
+    painter.fillRect(area, gradient);
+}
+
+}  // namespace
 
 namespace {
 
@@ -471,6 +515,14 @@ void MessageLayout::updateBuffer(QPixmap *buffer,
     }
 
     painter.fillRect(buffer->rect(), backgroundColor);
+
+    // ChattiFlexii: a message effect bought with bits - its colours across
+    // the line, standing still, so it costs nothing while the chat runs
+    if (!this->message_->effect.isEmpty() &&
+        ctx.preferences.enableRedeemedHighlight)
+    {
+        paintEffect(painter, QRectF(buffer->rect()), this->message_->effect);
+    }
 
     // Who wrote it, as a stripe at the left edge - see Look -> Chat
     if (ctx.preferences.roleStripes)
