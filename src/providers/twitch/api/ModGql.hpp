@@ -6,6 +6,7 @@
 
 #include <pajlada/signals/signal.hpp>
 #include <QDateTime>
+#include <QHash>
 #include <QString>
 #include <QStringList>
 
@@ -157,6 +158,8 @@ struct Drop {
     QString dropId;
     /// The campaign's own picture, as twitch.tv shows it at the top
     QString campaignImageUrl;
+    /// What it gives, as Twitch counts rewards you got
+    QString benefitId;
     QString campaign;
     QString game;
     QString name;
@@ -384,6 +387,24 @@ void clipRules(const QString &channelLogin,
 void channelDrops(const QString &channelLogin,
                   std::function<void(std::vector<Drop>, bool)> onDone,
                   Failed onError);
+
+/// Your drops inventory: the campaigns you are working on, and how often
+/// you got each reward, by its id
+struct DropInventory {
+    std::vector<Drop> inProgress;
+    QHash<QString, int> awarded;
+};
+void dropInventory(std::function<void(DropInventory)> onDone, Failed onError);
+
+/// Puts what you did - in any channel, as drops count for you and not for
+/// a channel - onto the drops @a drops of one channel
+void applyInventory(std::vector<Drop> &drops, const DropInventory &mine);
+
+/// The drops of @a channelLogin with your own progress on them, wherever you
+/// earned it; the flag says whether your progress is in
+void channelDropsForMe(const QString &channelLogin,
+                       std::function<void(std::vector<Drop>, bool)> onDone,
+                       Failed onError);
 
 void deleteModComment(const QString &channelId, const QString &commentId,
                       Done onDone, Failed onError);

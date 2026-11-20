@@ -979,6 +979,15 @@ void claimBonus(const QString &channelLogin, const QString &channelId,
 void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
                      Failed onError)
 {
+    dropInventory(
+        [onDrops](DropInventory inventory) {
+            onDrops(std::move(inventory.inProgress));
+        },
+        std::move(onError));
+}
+
+void dropInventory(std::function<void(DropInventory)> onDone, Failed onError)
+{
     if (saved().accessToken.isEmpty())
     {
         onError("Nicht bei Twitch angemeldet.");
@@ -988,11 +997,12 @@ void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
         query ChattiDrops {
             currentUser {
                 inventory {
+                    gameEventDrops { id totalCount }
                     dropCampaignsInProgress {
                         id name endAt imageURL game { displayName }
                         timeBasedDrops {
                             id name requiredMinutesWatched requiredSubs
-                            benefitEdges { benefit { name imageAssetURL } }
+                            benefitEdges { benefit { id name imageAssetURL } }
                             self {
                                 currentMinutesWatched currentSubs
                                 dropInstanceID isClaimed
@@ -1004,7 +1014,7 @@ void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
         }
     )";
     gqlRequest({{"query", query}}, true)
-        .onSuccess([onDrops, onError](const NetworkResult &result) {
+        .onSuccess([onDone, onError](const NetworkResult &result) {
             const auto answer = firstAnswer(result.parseJsonValue());
             const auto error = errorOf(answer, {});
             if (!error.isEmpty())
@@ -1012,15 +1022,22 @@ void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
                 onError(explain(error));
                 return;
             }
-            std::vector<Drop> drops;
-            const auto campaigns = answer.value("data")
-                                       .toObject()
-                                       .value("currentUser")
-                                       .toObject()
-                                       .value("inventory")
-                                       .toObject()
-                                       .value("dropCampaignsInProgress")
-                                       .toArray();
+            DropInventory inventory;
+            auto &drops = inventory.inProgress;
+            const auto all = answer.value("data")
+                                 .toObject()
+                                 .value("currentUser")
+                                 .toObject()
+                                 .value("inventory")
+                                 .toObject();
+            for (const auto &value : all.value("gameEventDrops").toArray())
+            {
+                const auto reward = value.toObject();
+                inventory.awarded[reward.value("id").toString()] +=
+                    std::max(1, reward.value("totalCount").toInt(1));
+            }
+            const auto campaigns =
+                all.value("dropCampaignsInProgress").toArray();
             for (const auto &value : campaigns)
             {
                 const auto campaign = value.toObject();
@@ -1045,6 +1062,7 @@ void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
                         .dropId = drop.value("id").toString(),
                         .campaignImageUrl =
                             campaign.value("imageURL").toString(),
+                        .benefitId = benefit.value("id").toString(),
                         .campaign = campaign.value("name").toString(),
                         .game = campaign.value("game")
                                     .toObject()
@@ -1064,7 +1082,7 @@ void dropsInProgress(std::function<void(std::vector<Drop>)> onDrops,
                     });
                 }
             }
-            onDrops(std::move(drops));
+            onDone(std::move(inventory));
         })
         .onError([onError](const NetworkResult &result) {
             onError(result.status() == 401
@@ -2547,6 +2565,7 @@ std::vector<Drop> dropsOfChannel(const QJsonObject &data)
                 .campaignId = campaign.value("id").toString(),
                 .dropId = drop.value("id").toString(),
                 .campaignImageUrl = campaign.value("imageURL").toString(),
+                .benefitId = benefit.value("id").toString(),
                 .campaign = campaign.value("name").toString(),
                 .game = campaign.value("game")
                             .toObject()
@@ -2579,7 +2598,7 @@ void publicChannelDrops(const QString &channelLogin,
                     id name endAt imageURL game { displayName }
                     timeBasedDrops {
                         id name requiredMinutesWatched requiredSubs
-                        benefitEdges { benefit { name imageAssetURL } }
+                        benefitEdges { benefit { id name imageAssetURL } }
                     }
                 }
             }
@@ -2621,7 +2640,7 @@ void channelDrops(const QString &channelLogin,
                     id name endAt imageURL game { displayName }
                     timeBasedDrops {
                         id name requiredMinutesWatched requiredSubs
-                        benefitEdges { benefit { name imageAssetURL } }
+                        benefitEdges { benefit { id name imageAssetURL } }
                         self {
                             currentMinutesWatched currentSubs
                             dropInstanceID isClaimed
@@ -2650,6 +2669,100 @@ void channelDrops(const QString &channelLogin,
             publicChannelDrops(channelLogin, onDone, onError);
         })
         .execute();
+}
+
+void applyInventory(std::vector<Drop> &drops, const DropInventory &mine)
+{
+    // The same drop where you work on its campaign
+    QHash<QString, const Drop *> byId;
+    for (const auto &drop : mine.inProgress)
+    {
+        byId.insert(drop.dropId, &drop);
+    }
+    for (auto &drop : drops)
+    {
+        if (const auto *own = byId.value(drop.dropId))
+        {
+            drop.watched = std::max(drop.watched, own->watched);
+            drop.subs = std::max(drop.subs, own->subs);
+            if (drop.instanceId.isEmpty())
+            {
+                drop.instanceId = own->instanceId;
+            }
+            drop.claimed = drop.claimed || own->claimed;
+        }
+    }
+
+    // Subs count for the whole campaign - three gifted reach every drop
+    // that needs three or fewer
+    QHash<QString, int> campaignSubs;
+    for (const auto &drop : drops)
+    {
+        auto &most = campaignSubs[drop.campaignId];
+        most = std::max(most, drop.subs);
+    }
+    for (auto &drop : drops)
+    {
+        drop.subs = std::max(drop.subs, campaignSubs.value(drop.campaignId));
+    }
+
+    // Rewards you already got - a campaign gone from your list once done
+    // leaves them behind. Alike rewards share an id, so the cheapest ones
+    // of that kind count as the ones got.
+    QHash<QString, std::vector<Drop *>> byReward;
+    for (auto &drop : drops)
+    {
+        if (!drop.benefitId.isEmpty())
+        {
+            byReward[drop.benefitId].push_back(&drop);
+        }
+    }
+    for (auto it = byReward.begin(); it != byReward.end(); ++it)
+    {
+        auto got = mine.awarded.value(it.key());
+        if (got <= 0)
+        {
+            continue;
+        }
+        auto &same = it.value();
+        std::ranges::stable_sort(same, [](const Drop *a, const Drop *b) {
+            return std::pair(a->requiredSubs, a->required) <
+                   std::pair(b->requiredSubs, b->required);
+        });
+        for (auto *drop : same)
+        {
+            if (got <= 0)
+            {
+                break;
+            }
+            drop->claimed = true;
+            got--;
+        }
+    }
+}
+
+void channelDropsForMe(const QString &channelLogin,
+                       std::function<void(std::vector<Drop>, bool)> onDone,
+                       Failed onError)
+{
+    channelDrops(
+        channelLogin,
+        [onDone](std::vector<Drop> drops, bool) {
+            if (drops.empty() || saved().accessToken.isEmpty())
+            {
+                onDone(std::move(drops), false);
+                return;
+            }
+            dropInventory(
+                [onDone, drops](const DropInventory &mine) mutable {
+                    applyInventory(drops, mine);
+                    onDone(std::move(drops), true);
+                },
+                [onDone, drops](const QString &) mutable {
+                    onDone(std::move(drops), false);
+                });
+        },
+        std::move(onError));
 }
 
 }  // namespace chatterino::modgql

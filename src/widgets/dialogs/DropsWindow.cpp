@@ -115,7 +115,7 @@ void DropsWindow::load()
     }
 
     // What the channel offers, and - logged in - how far you are with each
-    modgql::channelDrops(
+    modgql::channelDropsForMe(
         this->channel_,
         [self](const std::vector<modgql::Drop> &drops, bool mine) {
             if (!self)

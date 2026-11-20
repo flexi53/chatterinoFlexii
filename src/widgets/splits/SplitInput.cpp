@@ -866,7 +866,7 @@ void SplitInput::checkDrops()
     this->dropsTimer_.start();
 
     QPointer<SplitInput> self(this);
-    modgql::channelDrops(
+    modgql::channelDropsForMe(
         login,
         [self, login](const std::vector<modgql::Drop> &offered, bool) {
             if (!self || self->dropsLogin_ != login)

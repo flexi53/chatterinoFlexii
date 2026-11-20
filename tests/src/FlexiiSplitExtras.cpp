@@ -3591,3 +3591,48 @@ TEST(FlexiiTitleHistory, ATitleWithoutItsCategoryGoesWhereItIsKnown)
     EXPECT_EQ(shown(chatterino::titlehistory::tidy(list)),
               (QStringList{"A|LoL", "C|"}));
 }
+
+#include "providers/twitch/api/ModGql.hpp"
+
+namespace {
+
+chatterino::modgql::Drop subDrop(const QString &id, const QString &benefit,
+                                 int subs)
+{
+    chatterino::modgql::Drop drop;
+    drop.campaignId = "gta";
+    drop.dropId = id;
+    drop.benefitId = benefit;
+    drop.requiredSubs = subs;
+    return drop;
+}
+
+}  // namespace
+
+TEST(FlexiiDrops, SubsGiftedElsewhereCountForTheCampaign)
+{
+    using namespace chatterino::modgql;
+    std::vector<Drop> here{subDrop("e1", "emote", 1), subDrop("e2", "emote", 2),
+                           subDrop("e3", "emote", 3), subDrop("b1", "badge", 1),
+                           subDrop("dvd", "dvd", 0)};
+    here.back().required = 60;
+
+    DropInventory mine;
+    // Working on the campaign: the subs were gifted in another channel
+    auto progress = subDrop("e1", "emote", 1);
+    progress.subs = 3;
+    mine.inProgress.push_back(progress);
+    // Two emote rewards and the badge already got
+    mine.awarded["emote"] = 2;
+    mine.awarded["badge"] = 1;
+
+    applyInventory(here, mine);
+
+    EXPECT_EQ(here[0].subs, 3);
+    EXPECT_EQ(here[2].subs, 3);
+    EXPECT_TRUE(here[0].claimed);
+    EXPECT_TRUE(here[1].claimed);
+    EXPECT_FALSE(here[2].claimed);
+    EXPECT_TRUE(here[3].claimed);
+    EXPECT_FALSE(here[4].claimed);
+}
