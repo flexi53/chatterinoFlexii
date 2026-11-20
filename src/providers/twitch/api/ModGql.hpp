@@ -369,6 +369,11 @@ struct ClipRules {
 void clipRules(const QString &channelLogin,
                std::function<void(ClipRules)> onDone, Failed onError);
 
+/// The names of the drop campaigns @a channelLogin counts towards right now,
+/// empty for none - public, asked without a login
+void channelDrops(const QString &channelLogin,
+                  std::function<void(QStringList)> onDone, Failed onError);
+
 void deleteModComment(const QString &channelId, const QString &commentId,
                       Done onDone, Failed onError);
 void addModComment(const QString &channelId, const QString &targetId,

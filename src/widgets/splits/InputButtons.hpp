@@ -23,6 +23,7 @@ inline const QString BADGE = QStringLiteral("badge");
 inline const QString SUB_BADGE = QStringLiteral("subBadge");
 inline const QString WATCH_STREAK = QStringLiteral("watchStreak");
 inline const QString CLIP = QStringLiteral("clip");
+inline const QString DROPS = QStringLiteral("drops");
 inline const QString SAVED = QStringLiteral("saved");
 inline const QString GIF = QStringLiteral("gif");
 inline const QString EMOTE = QStringLiteral("emote");

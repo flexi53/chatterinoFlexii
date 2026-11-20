@@ -86,6 +86,10 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
         {
             return &s.showWatchStreakButton;
         }
+        if (key == inputbuttons::DROPS)
+        {
+            return &s.showDropsButton;
+        }
         if (key == inputbuttons::CLIP)
         {
             return &s.showClipButton;
@@ -169,6 +173,13 @@ std::function<void()> addButtonList(GeneralPageView &layout, QWidget *parent)
                    "deinem Namen steht, mit den Monaten im Hinweis. Steht "
                    "nur da, solange du dort Sub bist; ein Klick öffnet die "
                    "Sub-Seite.";
+        }
+        if (key == inputbuttons::DROPS)
+        {
+            return "Öffnet deine Drops: wie weit du bist und was du "
+                   "abholen kannst. Steht nur da, solange der Kanal "
+                   "Drops vergibt; golden, wenn einer fertig ist. Braucht "
+                   "die Anmeldung unter Einstellungen → Twitch-Extras.";
         }
         if (key == inputbuttons::CLIP)
         {
@@ -383,6 +394,7 @@ void InputPage::initLayout(GeneralPageView &layout)
             s.showWatchStreakButton.setValue(
                 s.showWatchStreakButton.getDefaultValue());
             s.showClipButton.setValue(s.showClipButton.getDefaultValue());
+            s.showDropsButton.setValue(s.showDropsButton.getDefaultValue());
             s.showSavedButton.setValue(s.showSavedButton.getDefaultValue());
             s.showFollowBrowserButton.setValue(
                 s.showFollowBrowserButton.getDefaultValue());

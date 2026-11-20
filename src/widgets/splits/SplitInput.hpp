@@ -17,7 +17,9 @@
 #include <QPaintEvent>
 #include <QPointer>
 #include <QPropertyAnimation>
+#include <QStringList>
 #include <QTextEdit>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -190,6 +192,14 @@ protected:
     /// ... and GIFs: only for Tier 2 and 3 subs, with the Twitch app login,
     /// where the channel takes them
     void checkGifAccess();
+    /// Whether the channel gives drops, and whether one of yours is done
+    void checkDrops();
+    void showDrops();
+    QString dropsCheckedFor_;
+    QString dropsLogin_;
+    QStringList dropCampaigns_;
+    bool dropReady_ = false;
+    QTimer dropsTimer_;
     QString gifCheckedFor_;
     bool gifAllowed_ = false;
     /// Asked again once it is known whether you are a mod or a sub there
@@ -260,6 +270,7 @@ protected:
         WatchStreakButton *watchStreakButton;
         /// ChattiFlexii: clips the stream from the chat window
         SvgButton *clipButton;
+        SvgButton *dropsButton;
         FocusButton *focusButton;
         /// ChattiFlexii: switches "dem Browser folgen" for everything
         FollowBrowserButton *followButton;

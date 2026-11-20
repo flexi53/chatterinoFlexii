@@ -14,8 +14,8 @@ QStringList defaults()
 {
     return {MOD_ASSIST, ALERT_MUTE, AUTO_MESSAGES, TWITCH_ACTIONS,
             CLEAR,      FOCUS,      FOLLOW,        BADGE,
-            SUB_BADGE,  WATCH_STREAK, CLIP,        SAVED,
-            GIF,        EMOTE};
+            SUB_BADGE,  WATCH_STREAK, DROPS,       CLIP,
+            SAVED,      GIF,          EMOTE};
 }
 
 QStringList order()
@@ -72,6 +72,10 @@ QString nameOf(const QString &key)
     if (key == SUB_BADGE)
     {
         return QStringLiteral("Sub-Badge des Kanals");
+    }
+    if (key == DROPS)
+    {
+        return QStringLiteral("Drops (Geschenk)");
     }
     if (key == CLIP)
     {

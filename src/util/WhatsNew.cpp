@@ -46,6 +46,12 @@ const std::array<Release, 24> RELEASES{{
          "Power-ups sehen aus wie auf twitch.tv: Ein „gigantisches“ Emote "
          "ist groß zu sehen, und eine Nachricht mit Effekt trägt dessen "
          "Farben.",
+         "Drops-Knopf unten in der Eingabeleiste: Er steht nur da, solange "
+         "der Kanal Drops vergibt, und öffnet deinen Fortschritt - golden, "
+         "wenn einer fertig ist. Im Kanalmenü oben ist er dafür weg.",
+         "Suche, Antwort-Verläufe, Chatterliste, Einstellungen, "
+         "Mod-Assistent, Nuke und Notizen öffnen so groß und dort, wo du "
+         "sie zuletzt hingezogen hast.",
          "ChattiFlexii braucht weniger Rechenleistung: Animierte Emotes und "
          "Paints zeichnen nur noch sich selbst neu statt große Teile des "
          "Chats.",

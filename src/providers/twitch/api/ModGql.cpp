@@ -2508,4 +2508,41 @@ void clipRules(const QString &channelLogin,
         .execute();
 }
 
+void channelDrops(const QString &channelLogin,
+                  std::function<void(QStringList)> onDone, Failed onError)
+{
+    static const auto *query = R"(
+        query ChattiChannelDrops($login: String!) {
+            channel(name: $login) { viewerDropCampaigns { id name } }
+        }
+    )";
+    NetworkRequest(QUrl(GQL_URL), NetworkRequestType::Post)
+        .timeout(TIMEOUT_MS)
+        .header("Client-Id", WEB_CLIENT_ID)
+        .json(QJsonObject{{"query", query},
+                          {"variables", QJsonObject{{"login", channelLogin}}}})
+        .onSuccess([onDone](const NetworkResult &result) {
+            QStringList names;
+            for (const auto &value : result.parseJson()
+                                         .value("data")
+                                         .toObject()
+                                         .value("channel")
+                                         .toObject()
+                                         .value("viewerDropCampaigns")
+                                         .toArray())
+            {
+                const auto name = value.toObject().value("name").toString();
+                if (!name.isEmpty() && !names.contains(name))
+                {
+                    names.push_back(name);
+                }
+            }
+            onDone(names);
+        })
+        .onError([onError](const NetworkResult &result) {
+            onError("Netzwerkfehler: " + result.formatError());
+        })
+        .execute();
+}
+
 }  // namespace chatterino::modgql

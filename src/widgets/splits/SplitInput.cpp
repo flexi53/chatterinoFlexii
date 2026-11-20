@@ -264,6 +264,7 @@ void SplitInput::initLayout()
                           &getSettings()->showSubBadgeButton,
                           &getSettings()->showWatchStreakButton,
                           &getSettings()->showClipButton,
+                          &getSettings()->showDropsButton,
                           &getSettings()->showSavedButton,
                           &getSettings()->showFollowBrowserButton})
     {
@@ -345,6 +346,26 @@ void SplitInput::initLayout()
             nullptr, QSize{6, 3});
         this->ui_.gifButton->setToolTip("GIFs von GIPHY schicken");
         this->ui_.gifButton->hide();
+
+        // Your drops - only while the channel gives some
+        this->ui_.dropsButton = new SvgButton(
+            {
+                .dark = ":/buttons/drops.svg",
+                .light = ":/buttons/dropsDark.svg",
+            },
+            nullptr, QSize{6, 3});
+        this->ui_.dropsButton->hide();
+        QObject::connect(this->ui_.dropsButton, &Button::leftClicked, this,
+                         [this] {
+                             getApp()->getCommands()->execCommand(
+                                 QStringLiteral("/drops"),
+                                 this->split_->getChannel(), false);
+                         });
+        this->dropsTimer_.setInterval(std::chrono::minutes(10));
+        QObject::connect(&this->dropsTimer_, &QTimer::timeout, this, [this] {
+            this->dropsCheckedFor_.clear();
+            this->checkDrops();
+        });
 
         // Clips the last half minute of the stream, as Alt+X does
         this->ui_.clipButton = new SvgButton(
@@ -616,6 +637,8 @@ void SplitInput::updateEmoteButton()
         std::max(width, this->ui_.watchStreakButton->wantedWidth(height)));
     this->ui_.clipButton->setFixedHeight(height);
     this->ui_.clipButton->setFixedWidth(width);
+    this->ui_.dropsButton->setFixedHeight(height);
+    this->ui_.dropsButton->setFixedWidth(width);
     this->ui_.gifButton->setFixedHeight(height);
     this->ui_.gifButton->setFixedWidth(width);
 
@@ -709,6 +732,10 @@ void SplitInput::arrangeButtons()
         {
             button = this->ui_.savedButton;
         }
+        else if (key == inputbuttons::DROPS)
+        {
+            button = this->ui_.dropsButton;
+        }
         else if (key == inputbuttons::GIF)
         {
             button = this->ui_.gifButton;
@@ -796,12 +823,110 @@ void SplitInput::updateModAssistButton()
     this->ui_.clipButton->setVisible(twitch != nullptr &&
                                      getSettings()->showClipButton &&
                                      this->clipAllowed_);
+    // Drops, while the channel gives some
+    this->checkDrops();
+    this->ui_.dropsButton->setVisible(twitch != nullptr && canWrite &&
+                                      getSettings()->showDropsButton &&
+                                      !this->dropCampaigns_.isEmpty());
     // GIFs too, and only where one can write
     // ... and only where you may send them
     this->checkGifAccess();
     this->ui_.gifButton->setVisible(twitch != nullptr && canWrite &&
                                     getSettings()->showGifButton &&
                                     this->gifAllowed_);
+}
+
+void SplitInput::checkDrops()
+{
+    auto *twitch =
+        dynamic_cast<TwitchChannel *>(this->split_->getChannel().get());
+    if (twitch == nullptr || !getSettings()->showDropsButton)
+    {
+        this->dropsTimer_.stop();
+        this->dropCampaigns_.clear();
+        this->dropsCheckedFor_.clear();
+        return;
+    }
+    const auto login = twitch->getName().toLower();
+    if (login == this->dropsCheckedFor_)
+    {
+        return;
+    }
+    if (login != this->dropsLogin_)
+    {
+        this->dropCampaigns_.clear();
+        this->dropReady_ = false;
+    }
+    this->dropsCheckedFor_ = login;
+    this->dropsLogin_ = login;
+    // Campaigns start and end with streams - asked again now and then
+    this->dropsTimer_.start();
+
+    QPointer<SplitInput> self(this);
+    modgql::channelDrops(
+        login,
+        [self, login](const QStringList &names) {
+            if (!self || self->dropsLogin_ != login)
+            {
+                return;
+            }
+            const bool changed = names != self->dropCampaigns_;
+            self->dropCampaigns_ = names;
+            if (names.isEmpty())
+            {
+                self->dropReady_ = false;
+                if (changed)
+                {
+                    self->updateInputButtons();
+                }
+                return;
+            }
+            self->showDrops();
+            if (changed)
+            {
+                self->updateInputButtons();
+            }
+            // Whether one of yours is done - only with the Twitch app login
+            if (!modgql::currentLogin().has_value())
+            {
+                return;
+            }
+            modgql::dropsInProgress(
+                [self, login](const std::vector<modgql::Drop> &drops) {
+                    if (!self || self->dropsLogin_ != login)
+                    {
+                        return;
+                    }
+                    self->dropReady_ = std::ranges::any_of(
+                        drops, [](const modgql::Drop &drop) {
+                            return drop.claimable();
+                        });
+                    self->showDrops();
+                },
+                [](const QString &) {});
+        },
+        [](const QString &) {});
+}
+
+void SplitInput::showDrops()
+{
+    this->ui_.dropsButton->setSource({
+        .dark = this->dropReady_ ? ":/buttons/dropsReady.svg"
+                                 : ":/buttons/drops.svg",
+        .light = this->dropReady_ ? ":/buttons/dropsReady.svg"
+                                  : ":/buttons/dropsDark.svg",
+    });
+    auto tip = QStringLiteral("Drops in diesem Kanal: %1")
+                   .arg(this->dropCampaigns_.join(QStringLiteral(", ")));
+    if (this->dropReady_)
+    {
+        tip += QStringLiteral("\nEin Drop ist fertig - klicken zum Abholen.");
+    }
+    else
+    {
+        tip += QStringLiteral("\nKlicken für deinen Fortschritt.");
+    }
+    this->ui_.dropsButton->setToolTip(tip);
 }
 
 void SplitInput::checkClipAccess()

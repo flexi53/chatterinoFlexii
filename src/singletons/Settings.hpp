@@ -1461,6 +1461,9 @@ public:
     BoolSetting showFollowBrowserButton = {"/ui/buttons/followBrowser", false};
     /// Clipping the stream from the chat window - off until asked for
     BoolSetting showClipButton = {"/ui/buttons/clip", false};
+    /// Your drops, from the input bar - it only stands there while the
+    /// channel gives drops
+    BoolSetting showDropsButton = {"/ui/buttons/drops", true};
     /// The kept messages at a click from the input bar - off until asked
     /// for
     BoolSetting showSavedButton = {"/ui/buttons/saved", false};
