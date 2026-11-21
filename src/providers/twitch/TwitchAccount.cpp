@@ -15,6 +15,9 @@
 #include "messages/MessageBuilder.hpp"
 #include "providers/seventv/SeventvAPI.hpp"
 #include "providers/seventv/SeventvEmotes.hpp"
+#include "providers/seventv/SeventvPaints.hpp"
+#include "providers/seventv/eventapi/Dispatch.hpp"
+#include "common/network/NetworkRequest.hpp"
 #include "providers/seventv/SeventvPersonalEmotes.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
@@ -25,6 +28,8 @@
 #include "util/QStringHash.hpp"  // IWYU pragma: keep
 
 #include <boost/unordered/unordered_flat_map.hpp>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QStringBuilder>
 #include <QThread>
 #include <QTimer>
@@ -347,6 +352,63 @@ const QString &TwitchAccount::getSeventvUserID() const
     return this->seventvUserID_;
 }
 
+void TwitchAccount::loadOwnSeventvPaint(const QString &paintID)
+{
+    if (paintID.isEmpty())
+    {
+        return;
+    }
+    // 7TV's v3 GraphQL gives a paint in the shape its event API does
+    static const auto *query = R"(
+        query ChattiPaint($ids: [ObjectID!]!) {
+            cosmetics(list: $ids) {
+                paints {
+                    id kind name function color angle shape image_url repeat
+                    stops { at color }
+                    shadows { x_offset y_offset radius color }
+                }
+            }
+        }
+    )";
+    const auto twitchUser = seventv::eventapi::TwitchUser(QJsonObject{
+        {"id", this->getUserId()},
+        {"username", this->getUserName().toLower()},
+    });
+    NetworkRequest(QUrl("https://7tv.io/v3/gql"), NetworkRequestType::Post)
+        .timeout(20000)
+        .json(QJsonObject{{"query", query},
+                          {"variables",
+                           QJsonObject{{"ids", QJsonArray{paintID}}}}})
+        .onSuccess([paintID, twitchUser](const NetworkResult &result) {
+            const auto paints = result.parseJson()["data"]
+                                    .toObject()["cosmetics"]
+                                    .toObject()["paints"]
+                                    .toArray();
+            for (const auto &value : paints)
+            {
+                const auto paint = value.toObject();
+                if (paint["id"].toString() != paintID)
+                {
+                    continue;
+                }
+                auto *app = tryGetApp();
+                if (app == nullptr)
+                {
+                    return;
+                }
+                app->getSeventvPaints()->addPaint(paint);
+                const std::vector<seventv::eventapi::User> users{twitchUser};
+                app->getSeventvPaints()->assignPaintToUsers(paintID, users);
+                return;
+            }
+        })
+        .onError([](const NetworkResult &result) {
+            qCDebug(chatterinoSeventv)
+                << "Own 7TV paint not loaded:" << result.formatError();
+        })
+        .execute();
+}
+
 void TwitchAccount::loadSeventvUserID()
 {
     if (this->isAnon())
@@ -407,6 +469,13 @@ void TwitchAccount::loadSeventvUserID()
                     break;
                 }
             }
+
+            // ChattiFlexii: your own paint straight from 7TV. It otherwise
+            // only comes once 7TV has taken a presence of yours - at the
+            // start, sent to every channel at once, many of those fail, and
+            // the name stayed plain until you wrote somewhere.
+            this->loadOwnSeventvPaint(
+                user["style"].toObject()["paint_id"].toString());
 
             // The channels have already been joined by the time this ID
             // arrives, so announce presence in all of them now. Without this

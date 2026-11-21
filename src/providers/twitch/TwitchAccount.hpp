@@ -91,6 +91,8 @@ public:
     void autoModDeny(const QString &msgID, ChannelPtr channel) const;
 
     void loadSeventvUserID();
+    /// ChattiFlexii: your 7TV paint @a paintID, put on your name at once
+    void loadOwnSeventvPaint(const QString &paintID);
 
     /// Returns true if the account has access to the given emote set
     bool hasEmoteSet(const EmoteSetId &id) const;
