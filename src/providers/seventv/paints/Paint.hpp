@@ -22,6 +22,13 @@ public:
     {
         return {};
     }
+    /// ChattiFlexii: whether everything the paint draws with is there. A
+    /// picture paint whose picture is still loading draws the plain colour,
+    /// and that must not be kept as its look.
+    virtual bool ready() const
+    {
+        return true;
+    }
     /// ChattiFlexii: what the paint is called, as 7TV names it - for the
     /// usercard. Empty where it has no name.
     virtual QString name() const

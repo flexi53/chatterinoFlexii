@@ -14,6 +14,10 @@ public:
     QBrush asBrush(QColor userColor, QRectF drawingRect) const override;
     const std::vector<PaintDropShadow> &getDropShadows() const override;
     bool animated() const override;
+    bool ready() const override
+    {
+        return this->image_->loaded();
+    }
     QString name() const override
     {
         return this->name_;

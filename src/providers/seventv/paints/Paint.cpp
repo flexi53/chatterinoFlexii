@@ -34,7 +34,7 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
                          float dpr) const
 {
     const auto frame = this->animated() ? this->frameKey() : u"still"_s;
-    if (frame.isEmpty())
+    if (frame.isEmpty() || !this->ready())
     {
         return this->renderPixmap(text, font, userColor, size, scale, dpr);
     }
