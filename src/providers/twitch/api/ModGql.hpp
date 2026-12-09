@@ -201,9 +201,10 @@ void createPoll(const QString &channelId, const QString &title,
                 std::optional<int> pointsPerVote, Done onDone,
                 Failed onError);
 void endPoll(const QString &pollId, Done onDone, Failed onError);
-/// Votes for @a choiceId with the signed-in account
-void voteInPoll(const QString &pollId, const QString &choiceId, Done onDone,
-                Failed onError);
+/// Votes for @a choiceId with the signed-in account. @a channelPoints = 0 is
+/// the free vote; more is an extra vote paid with channel points.
+void voteInPoll(const QString &pollId, const QString &choiceId,
+                int channelPoints, Done onDone, Failed onError);
 
 void createPrediction(const QString &channelId, const QString &title,
                       const QStringList &outcomes, int windowSeconds,

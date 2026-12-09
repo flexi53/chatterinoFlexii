@@ -246,6 +246,17 @@ QString explain(const QString &error)
                               "Partner. (%1)")
             .arg(error);
     }
+    if (error.contains("TOKENS_REQUIRED", Qt::CaseInsensitive))
+    {
+        return QStringLiteral(
+            "Deine Gratis-Stimme ist schon abgegeben - weitere Stimmen "
+            "kosten Kanalpunkte. (%1)")
+            .arg(error);
+    }
+    if (error.contains("INSUFFICIENT", Qt::CaseInsensitive))
+    {
+        return QStringLiteral("Nicht genug Kanalpunkte. (%1)").arg(error);
+    }
     if (error.compare("UNKNOWN", Qt::CaseInsensitive) == 0)
     {
         return QStringLiteral(
@@ -754,22 +765,44 @@ void resolvePrediction(const QString &predictionId, const QString &outcomeId,
            std::move(onError));
 }
 
-void voteInPoll(const QString &pollId, const QString &choiceId, Done onDone,
-                Failed onError)
+void voteInPoll(const QString &pollId, const QString &choiceId,
+                int channelPoints, Done onDone, Failed onError)
 {
     static const auto *mutation = R"(
         mutation VoteInPoll($input: VoteInPollInput!) {
             voteInPoll(input: $input) { error { code } }
         }
     )";
-    const QJsonObject input{
-        {"pollID", pollId},
-        {"choiceID", choiceId},
-        {"userID", saved().userId},
-        {"voteID", withoutDashes(generateUuid())},
+    const auto send = [pollId, choiceId](bool withTokens, int points,
+                                         Done done, Failed failed) {
+        QJsonObject input{
+            {"pollID", pollId},
+            {"choiceID", choiceId},
+            {"userID", saved().userId},
+            {"voteID", withoutDashes(generateUuid())},
+        };
+        // Twitch's website sends the tokens with every vote (0 = the free
+        // one) - without them a vote can come back TOKENS_REQUIRED
+        if (withTokens)
+        {
+            input.insert("tokens", QJsonObject{{"bits", 0},
+                                               {"channelPoints", points}});
+        }
+        mutate({{"query", mutation},
+                {"variables", QJsonObject{{"input", input}}}},
+               "voteInPoll", false, std::move(done), std::move(failed));
     };
-    mutate({{"query", mutation}, {"variables", QJsonObject{{"input", input}}}},
-           "voteInPoll", false, std::move(onDone), std::move(onError));
+    // Should Twitch not know the field, the vote goes once more without it
+    send(true, channelPoints, onDone,
+         [send, onDone, onError](const QString &error) {
+             if (error.contains("tokens", Qt::CaseInsensitive) &&
+                 !error.contains("TOKENS_REQUIRED", Qt::CaseInsensitive))
+             {
+                 send(false, 0, onDone, onError);
+                 return;
+             }
+             onError(error);
+         });
 }
 
 void makePrediction(const QString &predictionId, const QString &outcomeId,

@@ -483,7 +483,7 @@ void VoteBannerWidget::clickedPoll(size_t index)
     const auto &choice = poll->choices.at(index);
     auto [done, failed] =
         this->reporter(u"Für „%1“ gestimmt"_s.arg(choice.title));
-    modgql::voteInPoll(poll->id, choice.id, done, failed);
+    modgql::voteInPoll(poll->id, choice.id, 0, done, failed);
 }
 
 void VoteBannerWidget::clickedPrediction(size_t index, QWidget *bar)
